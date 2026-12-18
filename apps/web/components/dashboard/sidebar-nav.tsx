@@ -5,6 +5,9 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
+  Building2,
+  CheckSquare,
+  FileText,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -14,8 +17,11 @@ import { useAuth } from "@/hooks/use-auth";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview & Library", icon: LayoutDashboard },
   { href: "/practice/two-sum", label: "Coding Workspace", icon: BookOpen },
-  { href: "/reports", label: "Reports & Analytics", icon: BarChart3 },
-  { href: "/settings", label: "Profile & Settings", icon: Settings },
+  { href: "/reports", label: "Scorecards & Reports", icon: FileText },
+  { href: "/analytics", label: "Skill Intelligence", icon: BarChart3 },
+  { href: "/recruiter", label: "Recruiter Platform", icon: Building2 },
+  { href: "/checklist", label: "12-Phase Checklist", icon: CheckSquare },
+  { href: "/settings", label: "Profile & Privacy", icon: Settings },
 ];
 
 export function SidebarNav() {
@@ -44,7 +50,8 @@ export function SidebarNav() {
             const Icon = item.icon;
             const active =
               pathname === item.href ||
-              (item.href !== "/dashboard" && pathname.startsWith(item.href.split("/").slice(0, 2).join("/")));
+              (item.href !== "/dashboard" &&
+                pathname.startsWith(item.href.split("/").slice(0, 2).join("/")));
             return (
               <Link
                 key={item.href}
@@ -70,7 +77,7 @@ export function SidebarNav() {
               {user.full_name}
             </div>
             <div className="text-xs text-slate-400 truncate">
-              {user.target_role} · {user.experience_level}
+              {user.target_role} · {user.experience_level} · {user.role}
             </div>
           </div>
         )}

@@ -1,0 +1,111 @@
+{
+  "question_id": "DSA-014",
+  "slug": "course-schedule-possible",
+  "title": "Course Schedule Cycle & Dependency Check",
+  "topic": "Advanced Graphs",
+  "difficulty": "Hard",
+  "version": "1.0",
+  "interview_types": ["DSA", "Backend", "System Design"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Topological Sort", "Directed Cycle Detection", "Kahn's Algorithm"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "can_finish_courses",
+  "parameter_order": ["num_courses", "prerequisites"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(V + E)",
+    "space": "O(V + E)"
+  },
+  "description_markdown": "There are a total of `num_courses` courses you have to take, labeled from `0` to `num_courses - 1`. You are given an array `prerequisites` where `prerequisites[i] = [course, prereq]` indicates that you **must** complete `prereq` before taking `course`.\n\nReturn `true` if you can finish all courses (i.e., the dependency graph contains no directed cycles), or `false` otherwise.\n\n### Example 1\n- **Input:** `num_courses = 2, prerequisites = [[1, 0]]`\n- **Output:** `true`\n- **Explanation:** Take course `0`, then course `1`.\n\n### Example 2\n- **Input:** `num_courses = 2, prerequisites = [[1, 0], [0, 1]]`\n- **Output:** `false`\n- **Explanation:** Circular dependency between `0` and `1`.",
+  "constraints": [
+    "1 <= num_courses <= 5000",
+    "0 <= prerequisites.length <= 10^4",
+    "prerequisites[i].length == 2",
+    "0 <= course, prereq < num_courses"
+  ],
+  "starter_code": {
+    "python": "def can_finish_courses(num_courses: int, prerequisites: list[list[int]]) -> bool:\n    \"\"\"Return True if all courses can be completed without cyclic dependencies.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number} num_courses\n * @param {number[][]} prerequisites\n * @return {boolean}\n */\nfunction can_finish_courses(num_courses, prerequisites) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public boolean can_finish_courses(int num_courses, int[][] prerequisites) {\n        // Write your solution here\n        return false;\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <queue>\nusing namespace std;\n\nbool can_finish_courses(int num_courses, vector<vector<int>>& prerequisites) {\n    // Write your solution here\n    return false;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "num_courses": 2, "prerequisites": [[1, 0]] },
+      "expected_output": true,
+      "explanation": "Simple 2-node DAG 0 -> 1"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "num_courses": 2, "prerequisites": [[1, 0], [0, 1]] },
+      "expected_output": false,
+      "explanation": "2-node cycle 0 <-> 1"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "num_courses": 4, "prerequisites": [[1, 0], [2, 0], [3, 1], [3, 2]] },
+      "expected_output": true,
+      "explanation": "Diamond DAG (converging paths without a directed cycle) is valid"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "num_courses": 5, "prerequisites": [] },
+      "expected_output": true,
+      "explanation": "Zero prerequisites allows all courses immediately"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "num_courses": 5, "prerequisites": [[1, 0], [2, 3], [3, 4], [4, 2]] },
+      "expected_output": false,
+      "explanation": "Cycle inside disconnected component {2, 3, 4} must be detected even though {0, 1} is valid"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "num_courses": 3, "prerequisites": [[1, 1]] },
+      "expected_output": false,
+      "explanation": "Self-loop dependency [1, 1] is an immediate cycle"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(V + E)",
+      "space_complexity": "O(V + E)",
+      "source_code": "from collections import deque\n\ndef can_finish_courses(num_courses: int, prerequisites: list[list[int]]) -> bool:\n    adj: list[list[int]] = [[] for _ in range(num_courses)]\n    indegree = [0] * num_courses\n    for course, prereq in prerequisites:\n        adj[prereq].append(course)\n        indegree[course] += 1\n\n    q = deque(i for i in range(num_courses) if indegree[i] == 0)\n    completed = 0\n    while q:\n        u = q.popleft()\n        completed += 1\n        for v in adj[u]:\n            indegree[v] -= 1\n            if indegree[v] == 0:\n                q.append(v)\n    return completed == num_courses\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(V + E)",
+      "space_complexity": "O(V + E)",
+      "source_code": "function can_finish_courses(num_courses, prerequisites) {\n  const adj = Array.from({ length: num_courses }, () => []);\n  const indegree = new Array(num_courses).fill(0);\n  for (const [course, prereq] of prerequisites) {\n    adj[prereq].push(course);\n    indegree[course]++;\n  }\n  const queue = [];\n  for (let i = 0; i < num_courses; i++) {\n    if (indegree[i] === 0) queue.push(i);\n  }\n  let head = 0;\n  let completed = 0;\n  while (head < queue.length) {\n    const u = queue[head++];\n    completed++;\n    for (const v of adj[u]) {\n      indegree[v]--;\n      if (indegree[v] === 0) queue.push(v);\n    }\n  }\n  return completed === num_courses;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_correctness",
+      "trigger": "two_color_visited_bug",
+      "question": "If you use DFS instead of Kahn's indegree algorithm, why does a single boolean `visited` set falsely flag a diamond DAG `0 -> 1 -> 3` and `0 -> 2 -> 3` as cyclic, and how do 3 node states (`UNVISITED`, `VISITING`, `VISITED`) fix it?"
+    },
+    {
+      "intent": "probe_system_design",
+      "trigger": "post_submission",
+      "question": "If these nodes were build targets in a distributed CI system, how would you modify Kahn's algorithm to compute the minimum number of parallel execution waves (critical path length) needed to build everything?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

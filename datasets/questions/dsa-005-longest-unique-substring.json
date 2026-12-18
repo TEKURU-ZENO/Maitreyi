@@ -1,0 +1,109 @@
+{
+  "question_id": "DSA-005",
+  "slug": "longest-unique-substring",
+  "title": "Longest Substring Without Repeating Characters",
+  "topic": "Sliding Window",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["DSA", "Frontend", "Full-Stack", "Backend"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Sliding Window", "Hash Maps", "Strings"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "length_of_longest_substring",
+  "parameter_order": ["s"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(n)",
+    "space": "O(min(n, m))"
+  },
+  "description_markdown": "Given a string `s`, find the length of the **longest contiguous substring** without repeating characters.\n\n### Example 1\n- **Input:** `s = \"abcabcbb\"`\n- **Output:** `3`\n- **Explanation:** The longest unique substring is `\"abc\"`, with length `3`.\n\n### Example 2\n- **Input:** `s = \"pwwkew\"`\n- **Output:** `3`\n- **Explanation:** The longest unique substring is `\"wke\"`, with length `3`.",
+  "constraints": [
+    "0 <= s.length <= 5 * 10^4",
+    "s consists of English letters, digits, symbols, and spaces."
+  ],
+  "starter_code": {
+    "python": "def length_of_longest_substring(s: str) -> int:\n    \"\"\"Return length of the longest substring of s with all distinct characters.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {string} s\n * @return {number}\n */\nfunction length_of_longest_substring(s) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int length_of_longest_substring(String s) {\n        // Write your solution here\n        return 0;\n    }\n}\n",
+    "cpp": "#include <string>\n#include <unordered_map>\n#include <algorithm>\nusing namespace std;\n\nint length_of_longest_substring(string s) {\n    // Write your solution here\n    return 0;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "s": "abcabcbb" },
+      "expected_output": 3,
+      "explanation": "\"abc\" has length 3"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "s": "bbbbb" },
+      "expected_output": 1,
+      "explanation": "Single unique character \"b\""
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "s": "pwwkew" },
+      "expected_output": 3,
+      "explanation": "\"wke\" is a contiguous substring of length 3"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "s": "" },
+      "expected_output": 0,
+      "explanation": "Empty string has max length 0"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "s": "abba" },
+      "expected_output": 2,
+      "explanation": "Tests stale index bug where left pointer must never move backward on second 'a'"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "s": "dvdf_2036!" },
+      "expected_output": 9,
+      "explanation": "\"vdf_2036!\" spans 9 distinct characters after initial duplicate 'd'"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(min(n, m))",
+      "source_code": "def length_of_longest_substring(s: str) -> int:\n    last_seen: dict[str, int] = {}\n    left = 0\n    best = 0\n    for right, ch in enumerate(s):\n        if ch in last_seen and last_seen[ch] >= left:\n            left = last_seen[ch] + 1\n        last_seen[ch] = right\n        best = max(best, right - left + 1)\n    return best\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(min(n, m))",
+      "source_code": "function length_of_longest_substring(s) {\n  const lastSeen = new Map();\n  let left = 0;\n  let best = 0;\n  for (let right = 0; right < s.length; right++) {\n    const ch = s[right];\n    if (lastSeen.has(ch) && lastSeen.get(ch) >= left) {\n      left = lastSeen.get(ch) + 1;\n    }\n    lastSeen.set(ch, right);\n    best = Math.max(best, right - left + 1);\n  }\n  return best;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_edge_cases",
+      "trigger": "index_jump_map",
+      "question": "Why is the guard `last_seen[ch] >= left` (or `left = max(left, last_seen[ch] + 1)`) critical on an input like `'abba'`?"
+    },
+    {
+      "intent": "probe_tradeoffs",
+      "trigger": "post_submission",
+      "question": "How would you modify your sliding window if the input arrived as an unbounded UTF-8 stream and up to `k` duplicate character occurrences were tolerated inside the window?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

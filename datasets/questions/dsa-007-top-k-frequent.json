@@ -1,0 +1,111 @@
+{
+  "question_id": "DSA-007",
+  "slug": "top-k-frequent",
+  "title": "Top K Frequent Elements",
+  "topic": "Heaps",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["DSA", "Backend", "Data Engineering"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Heaps", "Bucket Sort", "Hash Maps"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "top_k_frequent",
+  "parameter_order": ["nums", "k"],
+  "comparison_mode": "unordered_list",
+  "expected_complexity": {
+    "time": "O(n log k)",
+    "space": "O(n)"
+  },
+  "description_markdown": "Given an integer array `nums` and an integer `k`, return the `k` **most frequent elements**. The answer is guaranteed to be unique, and in Python unordered list comparison is supported (returning elements sorted in ascending order or by frequency is accepted).\n\nYour algorithm's time complexity must be better than `O(n log n)`.\n\n### Example 1\n- **Input:** `nums = [1, 1, 1, 2, 2, 3], k = 2`\n- **Output:** `[1, 2]`\n\n### Example 2\n- **Input:** `nums = [1], k = 1`\n- **Output:** `[1]`",
+  "constraints": [
+    "1 <= nums.length <= 10^5",
+    "-10^4 <= nums[i] <= 10^4",
+    "k is in the range [1, number of unique elements in nums].",
+    "The set of top k frequent elements is guaranteed to be unique."
+  ],
+  "starter_code": {
+    "python": "def top_k_frequent(nums: list[int], k: int) -> list[int]:\n    \"\"\"Return the k most frequent elements in nums.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number[]} nums\n * @param {number} k\n * @return {number[]}\n */\nfunction top_k_frequent(nums, k) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int[] top_k_frequent(int[] nums, int k) {\n        // Write your solution here\n        return new int[]{};\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <unordered_map>\n#include <queue>\nusing namespace std;\n\nvector<int> top_k_frequent(vector<int>& nums, int k) {\n    // Write your solution here\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "nums": [1, 1, 1, 2, 2, 3], "k": 2 },
+      "expected_output": [1, 2],
+      "explanation": "1 appears 3 times and 2 appears 2 times"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "nums": [1], "k": 1 },
+      "expected_output": [1],
+      "explanation": "Single element array"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "nums": [4, 1, -1, 2, -1, 2, 3], "k": 2 },
+      "expected_output": [-1, 2],
+      "explanation": "-1 and 2 each appear twice; all others appear once"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "nums": [9, 9, 8, 8, 8, 7, 7, 7, 7, 1], "k": 3 },
+      "expected_output": [7, 8, 9],
+      "explanation": "Top 3 elements by frequency are 7 (4x), 8 (3x), and 9 (2x)"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "nums": [-5, -5, -5, 0, 0, 10], "k": 1 },
+      "expected_output": [-5],
+      "explanation": "Most frequent negative number (-5 appears 3 times)"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "nums": [12, 5, 12, 3, 5, 12, 8, 5, 12, 3], "k": 3 },
+      "expected_output": [3, 5, 12],
+      "explanation": "12 (4x), 5 (3x), and 3 (2x) outrank 8 (1x)"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n log k)",
+      "space_complexity": "O(n)",
+      "source_code": "import heapq\nfrom collections import Counter\n\ndef top_k_frequent(nums: list[int], k: int) -> list[int]:\n    counts = Counter(nums)\n    heap: list[tuple[int, int]] = []\n    for val, freq in counts.items():\n        if len(heap) < k:\n            heapq.heappush(heap, (freq, val))\n        elif freq > heap[0][0]:\n            heapq.heapreplace(heap, (freq, val))\n    return sorted(val for _, val in heap)\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(n)",
+      "source_code": "function top_k_frequent(nums, k) {\n  const counts = new Map();\n  for (const x of nums) counts.set(x, (counts.get(x) || 0) + 1);\n  const buckets = Array.from({ length: nums.length + 1 }, () => []);\n  for (const [val, freq] of counts.entries()) {\n    buckets[freq].push(val);\n  }\n  const res = [];\n  for (let f = buckets.length - 1; f >= 1 && res.length < k; f--) {\n    for (const val of buckets[f]) {\n      res.push(val);\n      if (res.length === k) break;\n    }\n  }\n  return res.sort((a, b) => a - b);\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_tradeoffs",
+      "trigger": "min_heap_used",
+      "question": "Compare your O(n log k) min-heap approach against an O(n) frequency bucket-sort approach: when is the min-heap strictly preferable in production?"
+    },
+    {
+      "intent": "probe_system_design",
+      "trigger": "post_submission",
+      "question": "If `nums` were a high-throughput event stream of billions of user IDs that cannot fit in RAM on one node, how would you approximate Top-K using Count-Min Sketch + a bounded heap?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

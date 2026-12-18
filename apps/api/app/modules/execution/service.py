@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.middleware import metrics_registry
 from app.integrations.judge0.base import ExecutionProvider, RawSandboxOutput
 from app.integrations.judge0.client import Judge0ExecutionProvider
 from app.integrations.judge0.local_sandbox import LocalSandboxExecutionProvider
@@ -20,6 +21,10 @@ from app.modules.execution.schemas import (
     ExecutionHealthResponse,
     ExecutionResultResponse,
     TestCaseExecutionDetail,
+)
+from app.modules.execution.security_guard import (
+    SandboxSecurityViolation,
+    inspect_candidate_source_security,
 )
 from app.modules.questions.models import QuestionVersion, TestCase
 from app.modules.submissions.models import Submission
@@ -109,6 +114,39 @@ def execute_submission_against_tests(
             detail="No test cases configured for this question version.",
         )
 
+    public_total = sum(1 for tc in selected_cases if tc.visibility == "public")
+    hidden_total = sum(1 for tc in selected_cases if tc.visibility == "hidden")
+    total_count = len(selected_cases)
+
+    if settings.enable_code_security_guard:
+        try:
+            inspect_candidate_source_security(submission.language, submission.source_code)
+        except SandboxSecurityViolation as sec_exc:
+            metrics_registry.inc("execution_security_violations_total")
+            verdict = "SECURITY_VIOLATION"
+            exec_row = ExecutionResult(
+                submission_id=submission.id,
+                provider="security_guard",
+                verdict=verdict,
+                passed_count=0,
+                total_count=total_count,
+                public_passed_count=0,
+                public_total_count=public_total,
+                hidden_passed_count=0,
+                hidden_total_count=hidden_total,
+                runtime_ms=0.0,
+                memory_kb=None,
+                stdout=None,
+                stderr=f"Sandbox Security Policy Violation: {sec_exc}",
+                compile_output=None,
+                test_case_results=_build_empty_case_details(selected_cases, str(sec_exc)),
+            )
+            submission.status = verdict
+            db.add(exec_row)
+            db.commit()
+            db.refresh(exec_row)
+            return exec_row
+
     serialized_cases = [
         {
             "id": tc.id,
@@ -155,9 +193,8 @@ def execute_submission_against_tests(
             runtime_ms=0.0,
         )
 
-    public_total = sum(1 for tc in selected_cases if tc.visibility == "public")
-    hidden_total = sum(1 for tc in selected_cases if tc.visibility == "hidden")
-    total_count = len(selected_cases)
+    metrics_registry.inc("executions_total")
+    metrics_registry.observe_latency("code_execution", raw.runtime_ms)
 
     if raw.timed_out:
         verdict = "TIME_LIMIT_EXCEEDED"

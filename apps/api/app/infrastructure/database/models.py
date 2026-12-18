@@ -1,7 +1,17 @@
 """Central SQLAlchemy metadata import so Alembic and session initialization discover all tables."""
 
 from app.infrastructure.database.base import Base
-from app.modules.auth.models import User
+from app.integrations.llm.models import LLMCallLog
+from app.modules.assistant.models import (
+    AssistantInteraction,
+    CodeProvenanceRecord,
+)
+from app.modules.auth.models import (
+    AuditLog,
+    AuthActionToken,
+    RefreshTokenSession,
+    User,
+)
 from app.modules.candidates.models import (
     CandidatePreference,
     CandidateProfile,
@@ -9,7 +19,11 @@ from app.modules.candidates.models import (
 )
 from app.modules.evaluation.models import Evaluation, EvaluationEvidence
 from app.modules.execution.models import ExecutionResult
-from app.modules.interviews.models import Interview, InterviewQuestion
+from app.modules.interviews.models import (
+    Interview,
+    InterviewQuestion,
+    MediaConsent,
+)
 from app.modules.orchestration.models import InterviewEvent
 from app.modules.questions.models import (
     Question,
@@ -17,13 +31,23 @@ from app.modules.questions.models import (
     ReferenceSolution,
     TestCase,
 )
-from app.modules.reports.models import Report
+from app.modules.recruiters.models import (
+    CandidateInvitation,
+    Organization,
+    OrganizationMember,
+    RecruiterAssessment,
+    ReviewerNote,
+)
+from app.modules.reports.models import Report, ReportShare
 from app.modules.submissions.models import Submission, WorkspaceDraft
 from app.modules.transcripts.models import TranscriptEntry
 
 __all__ = [
     "Base",
     "User",
+    "RefreshTokenSession",
+    "AuthActionToken",
+    "AuditLog",
     "CandidateProfile",
     "CandidateSkill",
     "CandidatePreference",
@@ -33,6 +57,7 @@ __all__ = [
     "ReferenceSolution",
     "Interview",
     "InterviewQuestion",
+    "MediaConsent",
     "InterviewEvent",
     "WorkspaceDraft",
     "Submission",
@@ -41,4 +66,13 @@ __all__ = [
     "Evaluation",
     "EvaluationEvidence",
     "Report",
+    "ReportShare",
+    "LLMCallLog",
+    "AssistantInteraction",
+    "CodeProvenanceRecord",
+    "Organization",
+    "OrganizationMember",
+    "RecruiterAssessment",
+    "CandidateInvitation",
+    "ReviewerNote",
 ]

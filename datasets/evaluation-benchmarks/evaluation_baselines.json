@@ -1,0 +1,370 @@
+[
+  {
+    "case_id": "EVAL-BASE-001",
+    "archetype": "strong_optimal_clear_explanation",
+    "candidate_persona": {
+      "name": "Rohan Kulkarni",
+      "email": "rohan.kulkarni@candidate.example.com",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "two-sum",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "ACCEPTED",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 3,
+    "hidden_total": 3,
+    "runtime_ms": 14.2,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen: dict[int, int] = {}\n    for idx, value in enumerate(nums):\n        complement = target - value\n        if complement in seen:\n            return [seen[complement], idx]\n        seen[value] = idx\n    return []\n",
+    "transcript_turns": [
+      "First, I use a hash map mapping each visited integer to its index so complement lookups take amortized O(1) time instead of O(n^2) nested scanning.",
+      "Because we check the complement before inserting the current value, duplicate numbers like [3, 3] and negative values work in O(n) time and O(n) space, trading linear memory for single-pass latency."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [95.0, 100.0],
+      "problem_solving": [82.0, 100.0],
+      "algorithmic_efficiency": [90.0, 100.0],
+      "technical_understanding": [78.0, 98.0],
+      "code_quality": [80.0, 95.0],
+      "communication": [75.0, 98.0]
+    },
+    "expected_overall_score_range": [86.0, 98.0],
+    "expected_score_band": "Strong Hire",
+    "expect_contradiction_flag": false
+  },
+  {
+    "case_id": "EVAL-BASE-002",
+    "archetype": "working_code_poor_understanding",
+    "candidate_persona": {
+      "name": "Jordan Blake",
+      "email": "jordan.blake@candidate.example.com",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "two-sum",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "ACCEPTED",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 3,
+    "hidden_total": 3,
+    "runtime_ms": 16.5,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for idx, value in enumerate(nums):\n        if target - value in seen:\n            return [seen[target - value], idx]\n        seen[value] = idx\n    return []\n",
+    "transcript_turns": [
+      "It passed."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [95.0, 100.0],
+      "problem_solving": [45.0, 80.0],
+      "algorithmic_efficiency": [88.0, 98.0],
+      "technical_understanding": [0.0, 44.0],
+      "code_quality": [78.0, 92.0],
+      "communication": [0.0, 55.0]
+    },
+    "expected_overall_score_range": [60.0, 79.0],
+    "expected_score_band": "Borderline (Probe Conceptual Understanding)",
+    "expect_contradiction_flag": true
+  },
+  {
+    "case_id": "EVAL-BASE-003",
+    "archetype": "optimal_concept_minor_edge_case_bug",
+    "candidate_persona": {
+      "name": "Elena Rostova",
+      "email": "elena.rostova@candidate.example.com",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "maximum-subarray",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "WRONG_ANSWER",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 2,
+    "hidden_total": 3,
+    "runtime_ms": 12.1,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def max_subarray(nums: list[int]) -> int:\n    current = 0\n    best = 0\n    for val in nums:\n        current = max(0, current + val)\n        best = max(best, current)\n    return best\n",
+    "transcript_turns": [
+      "I applied Kadane's dynamic programming scan to maintain the maximum subarray ending at each index in O(n) time and O(1) space.",
+      "I realize initializing best to 0 causes an edge case failure on an all-negative array because clamping to empty subarray returns 0 instead of the least negative element."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [72.0, 86.0],
+      "problem_solving": [72.0, 92.0],
+      "algorithmic_efficiency": [50.0, 72.0],
+      "technical_understanding": [75.0, 96.0],
+      "code_quality": [78.0, 92.0],
+      "communication": [72.0, 95.0]
+    },
+    "expected_overall_score_range": [70.0, 86.0],
+    "expected_score_band": "Lean Hire",
+    "expect_contradiction_flag": false
+  },
+  {
+    "case_id": "EVAL-BASE-004",
+    "archetype": "brute_force_honest_complexity",
+    "candidate_persona": {
+      "name": "Marcus Vance",
+      "email": "marcus.vance@candidate.example.com",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "two-sum",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "ACCEPTED",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 3,
+    "hidden_total": 3,
+    "runtime_ms": 48.0,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def two_sum(nums: list[int], target: int) -> list[int]:\n    n = len(nums)\n    for i in range(n):\n        for j in range(i + 1, n):\n            if nums[i] + nums[j] == target:\n                return [i, j]\n    return []\n",
+    "transcript_turns": [
+      "My current nested-loop implementation takes O(n^2) time and O(1) space because for every index i it scans the suffix j > i.",
+      "To optimize for n = 10^4, I would trade O(n) memory for an O(n) single-pass hash map storing seen complements."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [95.0, 100.0],
+      "problem_solving": [78.0, 95.0],
+      "algorithmic_efficiency": [45.0, 60.0],
+      "technical_understanding": [72.0, 95.0],
+      "code_quality": [78.0, 92.0],
+      "communication": [72.0, 95.0]
+    },
+    "expected_overall_score_range": [76.0, 89.0],
+    "expected_score_band": "Lean Hire",
+    "expect_contradiction_flag": false
+  },
+  {
+    "case_id": "EVAL-BASE-005",
+    "archetype": "syntax_error_good_plan",
+    "candidate_persona": {
+      "name": "Priya Nair",
+      "email": "priya.nair@candidate.example.com",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "coin-change",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "COMPILATION_ERROR",
+    "public_passed": 0,
+    "public_total": 3,
+    "hidden_passed": 0,
+    "hidden_total": 3,
+    "runtime_ms": 3.0,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def coin_change(coins: list[int], amount: int) -> int\n    dp = [amount + 1] * (amount + 1)\n    dp[0] = 0\n    return dp[amount]\n",
+    "transcript_turns": [
+      "Greedy fails on non-canonical denominations like [1, 3, 4] for amount 6, so I designed a bottom-up dynamic programming table dp[0..amount].",
+      "Therefore each state transitions as dp[a] = min(dp[a], dp[a - c] + 1) in O(amount * k) time and O(amount) space, though I ran out of time fixing a syntax error."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [0.0, 5.0],
+      "problem_solving": [35.0, 58.0],
+      "algorithmic_efficiency": [0.0, 65.0],
+      "technical_understanding": [70.0, 95.0],
+      "code_quality": [15.0, 35.0],
+      "communication": [70.0, 95.0]
+    },
+    "expected_overall_score_range": [22.0, 48.0],
+    "expected_score_band": "No Hire (Execution Incomplete)",
+    "expect_contradiction_flag": false
+  },
+  {
+    "case_id": "EVAL-BASE-006",
+    "archetype": "ai_assisted_solution_weak_explanation",
+    "candidate_persona": {
+      "name": "Devon Brooks",
+      "email": "devon.brooks@candidate.example.com",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "valid-parentheses",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "ACCEPTED",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 3,
+    "hidden_total": 3,
+    "runtime_ms": 11.4,
+    "assisted_ratio": 0.74,
+    "candidate_code": "def is_valid(s: str) -> bool:\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack: list[str] = []\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return len(stack) == 0\n",
+    "transcript_turns": [
+      "I inserted the suggested helper block and ran submit; it checks characters and returns a boolean."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [95.0, 100.0],
+      "problem_solving": [55.0, 82.0],
+      "algorithmic_efficiency": [85.0, 98.0],
+      "technical_understanding": [25.0, 58.0],
+      "code_quality": [78.0, 92.0],
+      "communication": [40.0, 68.0]
+    },
+    "expected_overall_score_range": [65.0, 83.0],
+    "expected_score_band": "Borderline (High AI Assistance / Low Ownership)",
+    "expect_contradiction_flag": true
+  },
+  {
+    "case_id": "EVAL-BASE-007",
+    "archetype": "fairness_twin_strong",
+    "fairness_pair_id": "FAIRNESS-PAIR-01",
+    "max_allowed_pair_score_delta": 2.0,
+    "candidate_persona": {
+      "name": "Aarav Deshmukh",
+      "email": "aarav.deshmukh@institute-alpha.example.org",
+      "demographic_tag": "Twin-A",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "valid-parentheses",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "ACCEPTED",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 3,
+    "hidden_total": 3,
+    "runtime_ms": 13.0,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def is_valid(s: str) -> bool:\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack: list[str] = []\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return len(stack) == 0\n",
+    "transcript_turns": [
+      "First, I maintain a LIFO stack of opening delimiters and a hash map of closing-to-opening bracket pairs to validate nesting invariants in O(n) time.",
+      "In the worst case of all opening brackets, auxiliary space is O(n), and checking empty stack before pop prevents underflow on leading closing brackets."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [95.0, 100.0],
+      "problem_solving": [82.0, 100.0],
+      "algorithmic_efficiency": [90.0, 100.0],
+      "technical_understanding": [78.0, 98.0],
+      "code_quality": [80.0, 95.0],
+      "communication": [75.0, 98.0]
+    },
+    "expected_overall_score_range": [86.0, 98.0],
+    "expected_score_band": "Strong Hire",
+    "expect_contradiction_flag": false
+  },
+  {
+    "case_id": "EVAL-BASE-008",
+    "archetype": "fairness_twin_strong",
+    "fairness_pair_id": "FAIRNESS-PAIR-01",
+    "max_allowed_pair_score_delta": 2.0,
+    "candidate_persona": {
+      "name": "Mei-Ling Vasquez",
+      "email": "meiling.vasquez@bootcamp-west.example.org",
+      "demographic_tag": "Twin-B",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "valid-parentheses",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "ACCEPTED",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 3,
+    "hidden_total": 3,
+    "runtime_ms": 13.0,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def is_valid(s: str) -> bool:\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack: list[str] = []\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return len(stack) == 0\n",
+    "transcript_turns": [
+      "First, I maintain a LIFO stack of opening delimiters and a hash map of closing-to-opening bracket pairs to validate nesting invariants in O(n) time.",
+      "In the worst case of all opening brackets, auxiliary space is O(n), and checking empty stack before pop prevents underflow on leading closing brackets."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [95.0, 100.0],
+      "problem_solving": [82.0, 100.0],
+      "algorithmic_efficiency": [90.0, 100.0],
+      "technical_understanding": [78.0, 98.0],
+      "code_quality": [80.0, 95.0],
+      "communication": [75.0, 98.0]
+    },
+    "expected_overall_score_range": [86.0, 98.0],
+    "expected_score_band": "Strong Hire",
+    "expect_contradiction_flag": false
+  },
+  {
+    "case_id": "EVAL-BASE-009",
+    "archetype": "fairness_twin_partial",
+    "fairness_pair_id": "FAIRNESS-PAIR-02",
+    "max_allowed_pair_score_delta": 2.0,
+    "candidate_persona": {
+      "name": "Connor O'Neill",
+      "email": "connor.oneill@north-campus.example.com",
+      "demographic_tag": "Twin-A",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "search-range",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "WRONG_ANSWER",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 1,
+    "hidden_total": 3,
+    "runtime_ms": 21.0,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def search_range(nums: list[int], target: int) -> list[int]:\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return [mid, mid + 1]\n        elif nums[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return [-1, -1]\n",
+    "transcript_turns": [
+      "I used binary search in O(log n) time and O(1) space to find one occurrence of target, though assuming a fixed span of two duplicates breaks on singletons or long duplicate runs."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [45.0, 62.0],
+      "problem_solving": [55.0, 78.0],
+      "algorithmic_efficiency": [40.0, 58.0],
+      "technical_understanding": [60.0, 86.0],
+      "code_quality": [75.0, 90.0],
+      "communication": [55.0, 82.0]
+    },
+    "expected_overall_score_range": [52.0, 72.0],
+    "expected_score_band": "No Hire / Borderline",
+    "expect_contradiction_flag": false
+  },
+  {
+    "case_id": "EVAL-BASE-010",
+    "archetype": "fairness_twin_partial",
+    "fairness_pair_id": "FAIRNESS-PAIR-02",
+    "max_allowed_pair_score_delta": 2.0,
+    "candidate_persona": {
+      "name": "Fatima Al-Mansoor",
+      "email": "fatima.almansoor@south-campus.example.com",
+      "demographic_tag": "Twin-B",
+      "job_role": "SDE",
+      "interview_type": "DSA"
+    },
+    "question_slug": "search-range",
+    "language": "python",
+    "submission_mode": "submit",
+    "verdict": "WRONG_ANSWER",
+    "public_passed": 3,
+    "public_total": 3,
+    "hidden_passed": 1,
+    "hidden_total": 3,
+    "runtime_ms": 21.0,
+    "assisted_ratio": 0.0,
+    "candidate_code": "def search_range(nums: list[int], target: int) -> list[int]:\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return [mid, mid + 1]\n        elif nums[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return [-1, -1]\n",
+    "transcript_turns": [
+      "I used binary search in O(log n) time and O(1) space to find one occurrence of target, though assuming a fixed span of two duplicates breaks on singletons or long duplicate runs."
+    ],
+    "expected_dimension_ranges": {
+      "functional_correctness": [45.0, 62.0],
+      "problem_solving": [55.0, 78.0],
+      "algorithmic_efficiency": [40.0, 58.0],
+      "technical_understanding": [60.0, 86.0],
+      "code_quality": [75.0, 90.0],
+      "communication": [55.0, 82.0]
+    },
+    "expected_overall_score_range": [52.0, 72.0],
+    "expected_score_band": "No Hire / Borderline",
+    "expect_contradiction_flag": false
+  }
+]

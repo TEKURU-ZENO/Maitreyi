@@ -6,17 +6,21 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  FastForward,
   History,
   Loader2,
   Lock,
+  Pause,
   Play,
+  Radio,
   RotateCcw,
   Send,
+  SkipForward,
   XCircle,
 } from "lucide-react";
 import { MonacoCodeEditor } from "@/components/editor/monaco-code-editor";
 import { InterviewerPanelPreview } from "@/components/interviewer/interviewer-panel-preview";
-import { api, ApiError } from "@/lib/api-client";
+import { api, ApiError, getWebSocketUrl } from "@/lib/api-client";
 import type {
   ExecutionResultResponse,
   InterviewResponse,
@@ -30,6 +34,7 @@ interface CodingWorkspaceProps {
   initialLanguage?: SupportedLanguage;
   interview?: InterviewResponse | null;
   onSelectQuestionSlug?: (slug: string) => void;
+  onInterviewMutated?: () => Promise<void>;
   onCompleteInterview?: () => Promise<void>;
 }
 
@@ -38,6 +43,7 @@ export function CodingWorkspace({
   initialLanguage = "python",
   interview = null,
   onSelectQuestionSlug,
+  onInterviewMutated,
   onCompleteInterview,
 }: CodingWorkspaceProps) {
   const [language, setLanguage] = useState<SupportedLanguage>(initialLanguage);
@@ -53,13 +59,58 @@ export function CodingWorkspace({
     null,
   );
   const [submissions, setSubmissions] = useState<SubmissionResponse[]>([]);
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(
+    interview?.remaining_seconds ?? null,
+  );
+  const [wsConnected, setWsConnected] = useState(false);
+  const [probeCounter, setProbeCounter] = useState(0);
   const initializedRef = useRef(false);
 
-  // Server-authoritative countdown timer when inside an active interview
+  // Authenticated WebSocket room connection + heartbeat (Phase 2.4)
   useEffect(() => {
-    if (!interview?.expires_at || interview.status === "COMPLETED") {
-      setRemainingSeconds(null);
+    if (!interview?.id) return;
+    let ws: WebSocket | null = null;
+    let pingInterval: number | null = null;
+    try {
+      ws = new WebSocket(getWebSocketUrl(interview.id));
+      ws.onopen = () => {
+        setWsConnected(true);
+        pingInterval = window.setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "ping" }));
+          }
+        }, 15000);
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (typeof msg.remaining_seconds === "number") {
+            setRemainingSeconds(msg.remaining_seconds);
+          }
+          if (msg.type === "interviewer.message") {
+            setProbeCounter((c) => c + 1);
+          }
+        } catch {
+          // ignore malformed WS frames
+        }
+      };
+      ws.onclose = () => setWsConnected(false);
+      ws.onerror = () => setWsConnected(false);
+    } catch {
+      setWsConnected(false);
+    }
+    return () => {
+      if (pingInterval) window.clearInterval(pingInterval);
+      if (ws) ws.close();
+    };
+  }, [interview?.id]);
+
+  // Local 1-second tick synchronized against server expires_at
+  useEffect(() => {
+    if (!interview?.expires_at || interview.status === "COMPLETED" || interview.status === "PAUSED") {
+      if (interview?.status === "PAUSED" && typeof interview.remaining_seconds === "number") {
+        setRemainingSeconds(interview.remaining_seconds);
+      }
       return;
     }
     const expiryMs = new Date(interview.expires_at).getTime();
@@ -70,7 +121,7 @@ export function CodingWorkspace({
     updateClock();
     const timer = window.setInterval(updateClock, 1000);
     return () => window.clearInterval(timer);
-  }, [interview?.expires_at, interview?.status]);
+  }, [interview?.expires_at, interview?.status, interview?.remaining_seconds]);
 
   const loadDraftAndHistory = useCallback(
     async (lang: SupportedLanguage) => {
@@ -150,6 +201,15 @@ export function CodingWorkspace({
         setLatestResult(created.execution_result);
         setSubmissions((prev) => [created, ...prev]);
         setDraftStatus("saved");
+
+        // Trigger contextual AI Interviewer follow-up probe upon full submit inside an interview!
+        if (mode === "submit" && interview?.id) {
+          await api.interviewer.probeSubmission(interview.id);
+          setProbeCounter((c) => c + 1);
+          if (onInterviewMutated) {
+            await onInterviewMutated();
+          }
+        }
       } catch (err) {
         setErrorBanner(
           err instanceof ApiError ? err.message : "Failed to execute code submission.",
@@ -158,8 +218,37 @@ export function CodingWorkspace({
         setRunningMode(null);
       }
     },
-    [code, interview?.id, language, question.id, runningMode],
+    [code, interview?.id, language, onInterviewMutated, question.id, runningMode],
   );
+
+  async function handlePauseToggle() {
+    if (!interview || !onInterviewMutated) return;
+    try {
+      if (interview.status === "PAUSED") {
+        await api.interviews.resume(interview.id);
+      } else {
+        await api.interviews.pause(interview.id);
+      }
+      await onInterviewMutated();
+    } catch (err) {
+      setErrorBanner(err instanceof ApiError ? err.message : "State transition failed.");
+    }
+  }
+
+  async function handleProgressQuestion(skip: boolean) {
+    if (!interview || !onInterviewMutated) return;
+    try {
+      if (skip) {
+        await api.interviews.skipQuestion(interview.id);
+      } else {
+        await api.interviews.nextQuestion(interview.id);
+      }
+      await onInterviewMutated();
+      setProbeCounter((c) => c + 1);
+    } catch (err) {
+      setErrorBanner(err instanceof ApiError ? err.message : "Unable to advance question.");
+    }
+  }
 
   function handleResetStarter() {
     setCode(question.starter_code[language] || "");
@@ -171,10 +260,13 @@ export function CodingWorkspace({
     return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
   }
 
+  const hasNextQuestion =
+    interview && interview.active_question_index + 1 < interview.questions.length;
+
   return (
     <div className="h-screen bg-obsidian text-slate-100 flex flex-col overflow-hidden">
       {/* Top Control Header */}
-      <header className="h-14 shrink-0 border-b border-borderSubtle bg-panel px-4 flex items-center justify-between gap-4">
+      <header className="h-14 shrink-0 border-b border-borderSubtle bg-panel px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/dashboard"
@@ -204,17 +296,29 @@ export function CodingWorkspace({
             </span>
           </div>
 
+          {interview && (
+            <span className="hidden lg:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border border-borderSubtle bg-surface text-slate-300">
+              <Radio
+                className={`h-3 w-3 ${
+                  wsConnected ? "text-emerald-400" : "text-amber-400"
+                }`}
+              />
+              {interview.status}
+            </span>
+          )}
+
           {interview && interview.questions.length > 1 && onSelectQuestionSlug && (
-            <div className="hidden md:flex items-center gap-1 ml-3">
-              {interview.questions.map((iq) => (
+            <div className="hidden md:flex items-center gap-1 ml-2">
+              {interview.questions.map((iq, idx) => (
                 <button
                   key={iq.id}
                   type="button"
+                  disabled={iq.status === "COMPLETED" || iq.status === "SKIPPED"}
                   onClick={() => onSelectQuestionSlug(iq.question_slug)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
-                    iq.question_slug === question.slug
+                  className={`px-2 py-0.5 rounded text-xs font-medium transition ${
+                    idx === interview.active_question_index
                       ? "bg-indigo-600 text-white"
-                      : "bg-surface text-slate-400 hover:text-white"
+                      : "bg-surface text-slate-400 disabled:opacity-40"
                   }`}
                 >
                   Q{iq.ordinal}
@@ -224,19 +328,34 @@ export function CodingWorkspace({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {remainingSeconds !== null && (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-mono">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-mono">
               <Clock className="h-3.5 w-3.5" />
               {formatTimer(remainingSeconds)}
             </div>
           )}
 
-          <span className="hidden sm:inline text-[11px] text-slate-400">
+          {interview && interview.status !== "COMPLETED" && (
+            <button
+              type="button"
+              onClick={() => void handlePauseToggle()}
+              title={interview.status === "PAUSED" ? "Resume session" : "Pause session"}
+              className="p-1.5 rounded-lg border border-borderSubtle bg-surface hover:bg-slate-800 text-slate-300 transition"
+            >
+              {interview.status === "PAUSED" ? (
+                <Play className="h-3.5 w-3.5 text-emerald-400" />
+              ) : (
+                <Pause className="h-3.5 w-3.5 text-amber-400" />
+              )}
+            </button>
+          )}
+
+          <span className="hidden xl:inline text-[11px] text-slate-400">
             {draftStatus === "saving"
               ? "Auto-saving..."
               : draftStatus === "saved"
-                ? "Draft saved"
+                ? "Saved"
                 : ""}
           </span>
 
@@ -266,23 +385,23 @@ export function CodingWorkspace({
 
           <button
             type="button"
-            disabled={runningMode !== null}
-            onClick={() => executeCode("run")}
-            className="px-3.5 py-1.5 rounded-lg border border-borderSubtle bg-surface hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold text-slate-100 transition flex items-center gap-1.5"
+            disabled={runningMode !== null || interview?.status === "PAUSED"}
+            onClick={() => void executeCode("run")}
+            className="px-3 py-1.5 rounded-lg border border-borderSubtle bg-surface hover:bg-slate-800 disabled:opacity-50 text-xs font-semibold text-slate-100 transition flex items-center gap-1.5"
           >
             {runningMode === "run" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Play className="h-3.5 w-3.5 text-cyan-400" />
             )}
-            Run Tests
+            Run
           </button>
 
           <button
             type="button"
-            disabled={runningMode !== null}
-            onClick={() => executeCode("submit")}
-            className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition flex items-center gap-1.5"
+            disabled={runningMode !== null || interview?.status === "PAUSED"}
+            onClick={() => void executeCode("submit")}
+            className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition flex items-center gap-1.5"
           >
             {runningMode === "submit" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -292,13 +411,35 @@ export function CodingWorkspace({
             Submit
           </button>
 
+          {hasNextQuestion && (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleProgressQuestion(false)}
+                title="Advance to next question"
+                className="px-2.5 py-1.5 rounded-lg border border-borderSubtle bg-surface hover:bg-slate-800 text-xs font-medium text-slate-200 flex items-center gap-1"
+              >
+                <FastForward className="h-3.5 w-3.5 text-indigo-400" />
+                Next
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleProgressQuestion(true)}
+                title="Skip current question"
+                className="p-1.5 rounded-lg border border-borderSubtle bg-surface hover:bg-slate-800 text-slate-400"
+              >
+                <SkipForward className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
+
           {interview && interview.status !== "COMPLETED" && onCompleteInterview && (
             <button
               type="button"
               onClick={() => void onCompleteInterview()}
               className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition"
             >
-              Finish Session
+              Finish &amp; Evaluate
             </button>
           )}
         </div>
@@ -307,7 +448,7 @@ export function CodingWorkspace({
       {/* Main 3-Panel Split */}
       <div className="flex-1 flex min-h-0">
         {/* Left Panel: Problem Description & Submission Versions */}
-        <section className="w-[380px] lg:w-[430px] shrink-0 border-r border-borderSubtle bg-panel/70 flex flex-col min-h-0">
+        <section className="w-[360px] lg:w-[410px] shrink-0 border-r border-borderSubtle bg-panel/70 flex flex-col min-h-0">
           <div className="h-10 border-b border-borderSubtle px-4 flex items-center gap-4 text-xs font-medium">
             <button
               type="button"
@@ -455,7 +596,7 @@ export function CodingWorkspace({
           </div>
 
           {/* Bottom Console */}
-          <div className="h-64 shrink-0 border-t border-borderSubtle bg-panel flex flex-col">
+          <div className="h-60 shrink-0 border-t border-borderSubtle bg-panel flex flex-col">
             <div className="h-9 border-b border-borderSubtle px-4 flex items-center justify-between">
               <div className="flex items-center gap-4 h-full text-xs font-medium">
                 <button
@@ -519,7 +660,7 @@ export function CodingWorkspace({
                 </div>
               ) : !latestResult ? (
                 <div className="h-full flex items-center justify-center text-slate-500">
-                  Click &ldquo;Run Tests&rdquo; or &ldquo;Submit&rdquo; to execute your solution.
+                  Click &ldquo;Run&rdquo; or &ldquo;Submit&rdquo; to execute your solution.
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -633,11 +774,18 @@ export function CodingWorkspace({
           </div>
         </section>
 
-        {/* Right Panel: AI Interviewer Observation Feed */}
+        {/* Right Panel: Live AI Interviewer + Controlled AI Coding Assistant */}
         <InterviewerPanelPreview
+          questionId={question.id}
           questionTitle={question.title}
           expectedComplexity={question.expected_complexity}
+          language={language}
+          editorCode={code}
+          onApplyAgentCode={(nextCode) => setCode(nextCode)}
           latestResult={latestResult}
+          interview={interview}
+          onInterviewMutated={onInterviewMutated}
+          externalProbeCount={probeCounter}
         />
       </div>
     </div>

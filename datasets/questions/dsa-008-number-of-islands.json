@@ -1,0 +1,145 @@
+{
+  "question_id": "DSA-008",
+  "slug": "number-of-islands",
+  "title": "Number of Connected Grid Islands",
+  "topic": "Graphs",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["DSA", "Backend", "AI/ML"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Graphs", "BFS/DFS", "Connected Components"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "num_islands",
+  "parameter_order": ["grid"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(R * C)",
+    "space": "O(min(R, C))"
+  },
+  "description_markdown": "Given an `m x n` 2D integer grid `grid` where `1` represents **land** and `0` represents **water**, return the number of **islands**.\n\nAn island is surrounded by water and is formed by connecting adjacent land cells **horizontally or vertically** (4-directional adjacency). You may assume all four edges of the grid are surrounded by water.\n\n### Example 1\n- **Input:** `grid = [[1,1,1,1,0],[1,1,0,1,0],[1,1,0,0,0],[0,0,0,0,0]]`\n- **Output:** `1`\n\n### Example 2\n- **Input:** `grid = [[1,1,0,0,0],[1,1,0,0,0],[0,0,1,0,0],[0,0,0,1,1]]`\n- **Output:** `3`",
+  "constraints": [
+    "1 <= grid.length <= 300",
+    "1 <= grid[i].length <= 300",
+    "grid[i][j] is 0 or 1."
+  ],
+  "starter_code": {
+    "python": "def num_islands(grid: list[list[int]]) -> int:\n    \"\"\"Return the number of 4-directionally connected islands of 1s.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number[][]} grid\n * @return {number}\n */\nfunction num_islands(grid) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int num_islands(int[][] grid) {\n        // Write your solution here\n        return 0;\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <queue>\nusing namespace std;\n\nint num_islands(vector<vector<int>>& grid) {\n    // Write your solution here\n    return 0;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": {
+        "grid": [
+          [1, 1, 1, 1, 0],
+          [1, 1, 0, 1, 0],
+          [1, 1, 0, 0, 0],
+          [0, 0, 0, 0, 0]
+        ]
+      },
+      "expected_output": 1,
+      "explanation": "All 1s are 4-directionally connected into a single island"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": {
+        "grid": [
+          [1, 1, 0, 0, 0],
+          [1, 1, 0, 0, 0],
+          [0, 0, 1, 0, 0],
+          [0, 0, 0, 1, 1]
+        ]
+      },
+      "expected_output": 3,
+      "explanation": "Top-left 2x2 block, center single cell, and bottom-right 1x2 block form 3 islands"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": {
+        "grid": [
+          [1, 0, 1],
+          [0, 1, 0],
+          [1, 0, 1]
+        ]
+      },
+      "expected_output": 5,
+      "explanation": "Diagonals do not connect under 4-directional adjacency"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": {
+        "grid": [
+          [0, 0, 0],
+          [0, 0, 0]
+        ]
+      },
+      "expected_output": 0,
+      "explanation": "All-water grid contains 0 islands"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": {
+        "grid": [
+          [1, 1, 1, 1, 1],
+          [1, 0, 0, 0, 1],
+          [1, 0, 1, 0, 1],
+          [1, 0, 0, 0, 1],
+          [1, 1, 1, 1, 1]
+        ]
+      },
+      "expected_output": 2,
+      "explanation": "Outer ring encloses an isolated inner 1x1 island separated by water moat"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": {
+        "grid": [[1]]
+      },
+      "expected_output": 1,
+      "explanation": "1x1 single land cell"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(R * C)",
+      "space_complexity": "O(min(R, C))",
+      "source_code": "from collections import deque\n\ndef num_islands(grid: list[list[int]]) -> int:\n    if not grid or not grid[0]:\n        return 0\n    rows, cols = len(grid), len(grid[0])\n    visited = [[False] * cols for _ in range(rows)]\n    islands = 0\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == 1 and not visited[r][c]:\n                islands += 1\n                visited[r][c] = True\n                q = deque([(r, c)])\n                while q:\n                    cr, cc = q.popleft()\n                    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                        nr, nc = cr + dr, cc + dc\n                        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1 and not visited[nr][nc]:\n                            visited[nr][nc] = True\n                            q.append((nr, nc))\n    return islands\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(R * C)",
+      "space_complexity": "O(min(R, C))",
+      "source_code": "function num_islands(grid) {\n  if (!grid.length || !grid[0].length) return 0;\n  const rows = grid.length;\n  const cols = grid[0].length;\n  const visited = Array.from({ length: rows }, () => Array(cols).fill(false));\n  let islands = 0;\n  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];\n  for (let r = 0; r < rows; r++) {\n    for (let c = 0; c < cols; c++) {\n      if (grid[r][c] === 1 && !visited[r][c]) {\n        islands++;\n        visited[r][c] = true;\n        const queue = [[r, c]];\n        let head = 0;\n        while (head < queue.length) {\n          const [cr, cc] = queue[head++];\n          for (const [dr, dc] of dirs) {\n            const nr = cr + dr;\n            const nc = cc + dc;\n            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] === 1 && !visited[nr][nc]) {\n              visited[nr][nc] = true;\n              queue.push([nr, nc]);\n            }\n          }\n        }\n      }\n    }\n  }\n  return islands;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_tradeoffs",
+      "trigger": "recursive_dfs_used",
+      "question": "On a 1000 x 1000 all-land grid, what runtime risk does recursive DFS pose in Python or Java, and how do iterative BFS queue space bounds compare?"
+    },
+    {
+      "intent": "probe_dynamic_updates",
+      "trigger": "post_submission",
+      "question": "If water cells were turned into land cells dynamically via a stream of `(row, col)` updates, how would Disjoint Set Union (Union-Find) let you report the island count after each update in near O(1) amortized time?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

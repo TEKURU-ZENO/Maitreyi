@@ -1,13 +1,36 @@
 export type SupportedLanguage = "python" | "javascript" | "java" | "cpp";
-export type JobRole = "SDE" | "Frontend" | "Backend" | "AI/ML";
-export type ExperienceLevel = "Fresher" | "Junior" | "Intermediate";
+export type JobRole =
+  | "SDE"
+  | "Frontend"
+  | "Backend"
+  | "Full-Stack"
+  | "AI/ML"
+  | "Data Engineering"
+  | "DevOps"
+  | "Cybersecurity";
+export type ExperienceLevel = "Fresher" | "Junior" | "Intermediate" | "Senior";
 export type DifficultyLevel = "Easy" | "Medium" | "Hard";
-export type InterviewType = "DSA" | "Technical" | "Mixed";
+export type InterviewType =
+  | "DSA"
+  | "Technical"
+  | "Mixed"
+  | "Backend"
+  | "Frontend"
+  | "Full-Stack"
+  | "AI/ML"
+  | "Data Engineering"
+  | "Database"
+  | "System Design"
+  | "Cloud & DevOps"
+  | "Cybersecurity"
+  | "Behavioral";
 
 export interface UserSummary {
   id: string;
   email: string;
   full_name: string;
+  role: string;
+  email_verified: boolean;
   target_role: JobRole;
   experience_level: ExperienceLevel;
   primary_language: SupportedLanguage;
@@ -16,6 +39,8 @@ export interface UserSummary {
 
 export interface AuthTokenResponse {
   access_token: string;
+  refresh_token?: string | null;
+  verification_token_preview?: string | null;
   token_type: string;
   user: UserSummary;
 }
@@ -45,7 +70,7 @@ export interface CandidateProfileResponse {
   skills: SkillItem[];
   preferences: {
     preferred_difficulty: DifficultyLevel;
-    preferred_duration_minutes: 15 | 30 | 45;
+    preferred_duration_minutes: 15 | 30 | 45 | 60;
     preferred_languages: SupportedLanguage[];
   };
   stats: CandidateDashboardStats;
@@ -66,12 +91,14 @@ export interface QuestionSummary {
   title: string;
   topic: string;
   difficulty: DifficultyLevel;
+  interview_types?: string[];
   skills: string[];
   supported_languages: SupportedLanguage[];
   expected_complexity: {
     time: string;
     space: string;
   };
+  quality_score?: number;
 }
 
 export interface QuestionDetail extends QuestionSummary {
@@ -81,6 +108,8 @@ export interface QuestionDetail extends QuestionSummary {
   starter_code: Record<string, string>;
   entry_function: string;
   parameter_order: string[];
+  source_attribution?: string;
+  license_spdx?: string;
   public_test_cases: PublicTestCase[];
 }
 
@@ -94,6 +123,10 @@ export interface InterviewQuestionItem {
   difficulty: DifficultyLevel;
   topic: string;
   status: string;
+  allocated_seconds?: number;
+  time_spent_seconds?: number;
+  attempts_count?: number;
+  skipped?: boolean;
 }
 
 export interface InterviewResponse {
@@ -106,12 +139,15 @@ export interface InterviewResponse {
     interview_type: InterviewType;
     difficulty: DifficultyLevel;
     programming_language: SupportedLanguage;
-    duration_minutes: 15 | 30 | 45;
+    duration_minutes: 15 | 30 | 45 | 60;
+    allow_ai_assistant?: boolean;
+    enable_voice_mode?: boolean;
     mapped_skills: string[];
     question_count: number;
   };
   duration_minutes: number;
   active_question_index: number;
+  remaining_seconds?: number | null;
   started_at: string | null;
   expires_at: string | null;
   completed_at: string | null;
@@ -173,4 +209,146 @@ export interface WorkspaceDraftResponse {
   language: SupportedLanguage;
   source_code: string;
   updated_at: string;
+}
+
+export interface TranscriptEntryResponse {
+  id: string;
+  interview_id: string;
+  question_id: string | null;
+  submission_id: string | null;
+  execution_result_id: string | null;
+  event_id: string | null;
+  sequence: number;
+  speaker: "interviewer" | "candidate" | "system";
+  probe_intent: string | null;
+  content: string;
+  content_hash: string;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface InterviewerDecisionOutput {
+  intent: string;
+  message: string;
+  difficulty: string;
+  reasoning_target: string;
+  recommended_action: string;
+  approved_action: string;
+  interview_status: string;
+  active_question_index: number;
+  evidence_references: string[];
+}
+
+export interface AssistantInteractionResponse {
+  id: string;
+  question_id: string;
+  interview_id: string | null;
+  language: string;
+  mode: "ASK" | "PLAN" | "AGENT";
+  user_prompt: string;
+  assistant_response: string;
+  proposed_code: string | null;
+  diff_unified: string | null;
+  decision: string;
+  active_editor_code?: string | null;
+  created_at: string;
+}
+
+export interface ReportPayload {
+  interview_id: string;
+  generated_at: string;
+  methodology_disclosure: string;
+  summary: {
+    overall_score: number;
+    deterministic_score: number;
+    reasoning_score: number;
+    communication_score: number;
+    time_management_score: number;
+    confidence: number;
+    assisted_ratio: number;
+    is_overridden: boolean;
+    job_role: string;
+    experience_level: string;
+    interview_type: string;
+    difficulty: string;
+    programming_language: string;
+  };
+  dimension_scores: Record<string, number>;
+  rubric_weights: Record<string, number>;
+  skill_breakdown: Record<string, number>;
+  question_breakdown: Array<{
+    question_id: string;
+    code: string;
+    slug: string;
+    title: string;
+    topic: string;
+    difficulty: string;
+    status: string;
+    skipped: boolean;
+    attempts_count: number;
+    time_spent_seconds: number;
+    verdict: string;
+    passed_count: number;
+    total_count: number;
+    runtime_ms: number;
+    question_score: number;
+  }>;
+  strengths: string[];
+  weaknesses: string[];
+  recommendations: string[];
+  missing_evidence: string[];
+  contradictory_evidence: string[];
+  evidence_references: Array<{
+    id: string;
+    dimension: string;
+    evidence_type: string;
+    evidence_ref_id: string;
+    quote: string | null;
+    rationale: string;
+  }>;
+}
+
+export interface ReportResponse {
+  id: string;
+  interview_id: string;
+  report_version: string;
+  integrity_sha256: string;
+  payload: ReportPayload;
+  created_at: string;
+}
+
+export interface CandidateIntelligenceResponse {
+  user_id: string;
+  average_overall_score: number;
+  longitudinal_improvement_delta: number;
+  evaluated_interviews_count: number;
+  total_submissions_count: number;
+  solved_questions_count: number;
+  score_timeline: Array<{
+    interview_id: string;
+    date: string;
+    interview_type: string;
+    difficulty: string;
+    overall_score: number;
+    confidence: number;
+  }>;
+  dimension_averages: Record<string, number>;
+  repeated_weaknesses: Array<{ dimension: string; occurrences: number }>;
+  skill_proficiencies: Array<{
+    skill: string;
+    category: string;
+    proficiency_score: number;
+    confidence: number;
+    evidence_count: number;
+  }>;
+  skill_gaps: string[];
+  recommended_practice: Array<{
+    code: string;
+    slug: string;
+    title: string;
+    topic: string;
+    difficulty: string;
+    reason: string;
+    priority: number;
+  }>;
 }

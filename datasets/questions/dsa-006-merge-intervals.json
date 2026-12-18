@@ -1,0 +1,110 @@
+{
+  "question_id": "DSA-006",
+  "slug": "merge-intervals",
+  "title": "Merge Overlapping Intervals",
+  "topic": "Greedy",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["DSA", "Backend", "System Design"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Greedy", "Sorting", "Intervals"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "merge_intervals",
+  "parameter_order": ["intervals"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(n log n)",
+    "space": "O(n)"
+  },
+  "description_markdown": "Given an array of intervals `intervals` where `intervals[i] = [start_i, end_i]`, merge all overlapping or touching intervals, and return an array of the **non-overlapping intervals** sorted in ascending order by `start_i`.\n\nTwo intervals `[a, b]` and `[c, d]` (with `a <= c`) overlap if `c <= b`.\n\n### Example 1\n- **Input:** `intervals = [[1, 3], [2, 6], [8, 10], [15, 18]]`\n- **Output:** `[[1, 6], [8, 10], [15, 18]]`\n\n### Example 2\n- **Input:** `intervals = [[1, 4], [4, 5]]`\n- **Output:** `[[1, 5]]`",
+  "constraints": [
+    "1 <= intervals.length <= 10^4",
+    "intervals[i].length == 2",
+    "0 <= start_i <= end_i <= 10^5"
+  ],
+  "starter_code": {
+    "python": "def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    \"\"\"Merge overlapping intervals and return them sorted by start time.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number[][]} intervals\n * @return {number[][]}\n */\nfunction merge_intervals(intervals) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int[][] merge_intervals(int[][] intervals) {\n        // Write your solution here\n        return new int[][]{};\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <algorithm>\nusing namespace std;\n\nvector<vector<int>> merge_intervals(vector<vector<int>>& intervals) {\n    // Write your solution here\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "intervals": [[1, 3], [2, 6], [8, 10], [15, 18]] },
+      "expected_output": [[1, 6], [8, 10], [15, 18]],
+      "explanation": "[1,3] and [2,6] overlap and merge into [1,6]"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "intervals": [[1, 4], [4, 5]] },
+      "expected_output": [[1, 5]],
+      "explanation": "Boundary-touching intervals at 4 merge into [1,5]"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "intervals": [[6, 8], [1, 9], [2, 4], [4, 7]] },
+      "expected_output": [[1, 9]],
+      "explanation": "Unsorted intervals completely enclosed by [1,9]"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "intervals": [[5, 5], [1, 2], [2, 2], [8, 10]] },
+      "expected_output": [[1, 2], [5, 5], [8, 10]],
+      "explanation": "Handles zero-length point intervals accurately"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "intervals": [[10, 12], [1, 3], [4, 6], [7, 9]] },
+      "expected_output": [[1, 3], [4, 6], [7, 9], [10, 12]],
+      "explanation": "Disjoint unsorted intervals get sorted without merging"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "intervals": [[1, 10], [2, 3], [4, 5], [6, 7], [8, 12]] },
+      "expected_output": [[1, 12]],
+      "explanation": "Handles nested intervals followed by extending interval"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n log n)",
+      "space_complexity": "O(n)",
+      "source_code": "def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:\n    if not intervals:\n        return []\n    ordered = sorted(intervals, key=lambda item: (item[0], item[1]))\n    merged: list[list[int]] = [[ordered[0][0], ordered[0][1]]]\n    for start, end in ordered[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n log n)",
+      "space_complexity": "O(n)",
+      "source_code": "function merge_intervals(intervals) {\n  if (!intervals.length) return [];\n  const ordered = intervals.map((x) => [x[0], x[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);\n  const merged = [ordered[0]];\n  for (let i = 1; i < ordered.length; i++) {\n    const [start, end] = ordered[i];\n    const last = merged[merged.length - 1];\n    if (start <= last[1]) {\n      last[1] = Math.max(last[1], end);\n    } else {\n      merged.push([start, end]);\n    }\n  }\n  return merged;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_correctness",
+      "trigger": "missing_max_on_end",
+      "question": "Why must we take `max(merged[-1][1], end)` instead of simply assigning `merged[-1][1] = end` when merging sorted intervals?"
+    },
+    {
+      "intent": "probe_system_design",
+      "trigger": "post_submission",
+      "question": "If intervals were inserted dynamically one at a time in a live calendar booking service, what data structure would let you query and merge overlaps faster than re-sorting the whole list?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

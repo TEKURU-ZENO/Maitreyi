@@ -4,12 +4,16 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import rate_limiter
+from app.modules.assistant.models import AssistantInteraction, CodeProvenanceRecord
 from app.modules.auth.models import User
 from app.modules.execution.service import (
     execute_submission_against_tests,
     serialize_execution_for_candidate,
 )
-from app.modules.interviews.service import _append_event, get_owned_interview
+from app.modules.interviews.models import InterviewQuestion
+from app.modules.interviews.service import get_owned_interview
+from app.modules.orchestration.event_store import append_interview_event
 from app.modules.questions.models import Question, QuestionVersion
 from app.modules.submissions.models import Submission, WorkspaceDraft
 from app.modules.submissions.schemas import (
@@ -18,6 +22,7 @@ from app.modules.submissions.schemas import (
     WorkspaceDraftResponse,
     WorkspaceDraftUpsertRequest,
 )
+from app.modules.transcripts.service import append_transcript_entry
 
 
 def _resolve_question_and_version(
@@ -152,6 +157,7 @@ def create_and_execute_submission(
     user: User,
     payload: SubmissionCreateRequest,
 ) -> SubmissionResponse:
+    rate_limiter.check_rate_limit("code_submission", user.id, max_requests=40, window_seconds=60.0)
     if not payload.source_code.strip():
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -214,14 +220,67 @@ def create_and_execute_submission(
 
     exec_result = execute_submission_against_tests(db, submission, qv)
 
+    # Record independent vs AI-assisted code provenance (Phase 9.4)
+    accepted_agent = db.scalar(
+        select(AssistantInteraction)
+        .where(
+            AssistantInteraction.user_id == user.id,
+            AssistantInteraction.question_id == question.id,
+            AssistantInteraction.mode == "AGENT",
+            AssistantInteraction.decision == "ACCEPTED",
+        )
+        .order_by(AssistantInteraction.created_at.desc())
+        .limit(1)
+    )
+    if accepted_agent and accepted_agent.proposed_code:
+        prop_len = max(len(accepted_agent.proposed_code.strip()), 1)
+        sub_len = max(len(payload.source_code.strip()), 1)
+        assisted_ratio = round(min(1.0, prop_len / sub_len), 3) if accepted_agent.proposed_code.strip() in payload.source_code else 0.35
+        source_type = "AI_AGENT_ACCEPTED" if accepted_agent.proposed_code.strip() == payload.source_code.strip() else "AI_MODIFIED"
+        db.add(
+            CodeProvenanceRecord(
+                user_id=user.id,
+                interview_id=payload.interview_id,
+                question_id=question.id,
+                submission_id=submission.id,
+                interaction_id=accepted_agent.id,
+                source_type=source_type,
+                code_sha256=code_hash,
+                assisted_char_ratio=assisted_ratio,
+            )
+        )
+    else:
+        db.add(
+            CodeProvenanceRecord(
+                user_id=user.id,
+                interview_id=payload.interview_id,
+                question_id=question.id,
+                submission_id=submission.id,
+                interaction_id=None,
+                source_type="INDEPENDENT",
+                code_sha256=code_hash,
+                assisted_char_ratio=0.0,
+            )
+        )
+
     if payload.interview_id:
-        _append_event(
+        iq = db.scalar(
+            select(InterviewQuestion).where(
+                InterviewQuestion.interview_id == payload.interview_id,
+                InterviewQuestion.question_id == question.id,
+            )
+        )
+        if iq is not None:
+            iq.attempts_count += 1
+
+        ev = append_interview_event(
             db,
             payload.interview_id,
             event_type="submission.executed",
             actor="candidate",
             payload={
                 "submission_id": submission.id,
+                "execution_result_id": exec_result.id,
                 "question_id": question.id,
                 "version_number": submission.version_number,
                 "mode": submission.mode,
@@ -230,8 +289,22 @@ def create_and_execute_submission(
                 "total_count": exec_result.total_count,
             },
         )
-        db.commit()
+        append_transcript_entry(
+            db,
+            interview_id=payload.interview_id,
+            speaker="system",
+            question_id=question.id,
+            submission_id=submission.id,
+            execution_result_id=exec_result.id,
+            event_id=ev.id,
+            content=(
+                f"Code submission v{submission.version_number} ({submission.mode.upper()}, {submission.language}) "
+                f"-> {exec_result.verdict} ({exec_result.passed_count}/{exec_result.total_count} tests passed "
+                f"in {exec_result.runtime_ms} ms)."
+            ),
+        )
 
+    db.commit()
     db.refresh(submission)
     return _serialize_submission(submission)
 

@@ -1,0 +1,110 @@
+{
+  "question_id": "AIML-001",
+  "slug": "numerically-stable-cross-entropy",
+  "title": "Numerically Stable Softmax Cross-Entropy",
+  "topic": "AI/ML Engineering",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["AI/ML", "Data Engineering"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Numerical Stability", "Log-Sum-Exp", "Deep Learning Loss Functions"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "stable_cross_entropy_millinats",
+  "parameter_order": ["logits", "target_index"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(C)",
+    "space": "O(1)"
+  },
+  "description_markdown": "Given a 1D vector of unnormalized class scores `logits` (`C >= 2`) and the ground-truth class `target_index` (`0 <= target_index < C`), compute the **categorical cross-entropy loss** (in nats, using natural logarithm `ln`) in a **numerically stable** manner:\n\n`L(logits, y) = -ln( exp(logits[y]) / sum_{j=0}^{C-1} exp(logits[j]) )`\n\nNaive evaluation of `exp(logits[j])` overflows IEEE-754 double precision when `logits[j] >= 710` and underflows to `0.0` when `logits[j] <= -750`.\n\nTo ensure deterministic, float-tolerance-free grading across languages, return the loss converted to **rounded integer millinats**: `round(loss * 1000)`.\n\n### Example 1\n- **Input:** `logits = [2.0, 1.0, 0.1], target_index = 0`\n- **Output:** `417`\n- **Explanation:** `loss = 0.41703...` nats -> `417` millinats.\n\n### Example 2\n- **Input:** `logits = [1000.0, 1000.0, 1000.0, 1000.0], target_index = 2`\n- **Output:** `1386`\n- **Explanation:** Uniform probabilities `1/4` -> `-ln(0.25) = ln(4) = 1.38629...` -> `1386`.",
+  "constraints": [
+    "2 <= logits.length <= 10^5",
+    "-10^6 <= logits[i] <= 10^6",
+    "0 <= target_index < logits.length"
+  ],
+  "starter_code": {
+    "python": "def stable_cross_entropy_millinats(logits: list[float], target_index: int) -> int:\n    \"\"\"Return numerically stable softmax cross-entropy loss rounded to integer millinats.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number[]} logits\n * @param {number} target_index\n * @return {number}\n */\nfunction stable_cross_entropy_millinats(logits, target_index) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int stable_cross_entropy_millinats(double[] logits, int target_index) {\n        // Write your solution here\n        return 0;\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <cmath>\n#include <algorithm>\nusing namespace std;\n\nint stable_cross_entropy_millinats(vector<double>& logits, int target_index) {\n    // Write your solution here\n    return 0;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "logits": [2.0, 1.0, 0.1], "target_index": 0 },
+      "expected_output": 417,
+      "explanation": "Standard small logits: ln(1 + e^-1 + e^-1.9) = 0.41703 nats -> 417"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "logits": [0.0, 0.0], "target_index": 1 },
+      "expected_output": 693,
+      "explanation": "Two equal classes give ln(2) = 0.69315 nats -> 693"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "logits": [1000.0, 1000.0, 1000.0, 1000.0], "target_index": 2 },
+      "expected_output": 1386,
+      "explanation": "Large positive logits overflow naive exp(1000); shift yields ln(4) = 1.38629 -> 1386"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "logits": [-950.0, -952.0], "target_index": 0 },
+      "expected_output": 127,
+      "explanation": "Large negative logits underflow naive exp(-950) to 0; shift yields ln(1 + e^-2) = 0.12693 -> 127"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "logits": [10.0, -10.0, -10.0], "target_index": 0 },
+      "expected_output": 0,
+      "explanation": "Near-certain target prediction yields 0 millinats"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "logits": [800.0, 802.0, 801.0], "target_index": 0 },
+      "expected_output": 2408,
+      "explanation": "Non-maximal target under overflow-range logits: (802 - 800) + ln(e^-2 + 1 + e^-1) = 2.40761 -> 2408"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(C)",
+      "space_complexity": "O(1)",
+      "source_code": "import math\n\ndef stable_cross_entropy_millinats(logits: list[float], target_index: int) -> int:\n    max_logit = max(logits)\n    sum_exp = sum(math.exp(x - max_logit) for x in logits)\n    log_sum_exp = max_logit + math.log(sum_exp)\n    loss = log_sum_exp - logits[target_index]\n    return int(round(loss * 1000.0))\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(C)",
+      "space_complexity": "O(1)",
+      "source_code": "function stable_cross_entropy_millinats(logits, target_index) {\n  let maxLogit = -Infinity;\n  for (const x of logits) {\n    if (x > maxLogit) maxLogit = x;\n  }\n  let sumExp = 0;\n  for (const x of logits) {\n    sumExp += Math.exp(x - maxLogit);\n  }\n  const loss = (maxLogit + Math.log(sumExp)) - logits[target_index];\n  return Math.round(loss * 1000);\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_numerical_stability",
+      "trigger": "separate_softmax_then_log",
+      "question": "Even after subtracting `max(logits)`, why is computing `loss = (max_logit + log(sum_exp)) - logits[target]` numerically superior to computing `p = exp(logits[target] - max_logit) / sum_exp` and then `-log(p)` when `logits[target]` is far smaller than `max_logit`?"
+    },
+    {
+      "intent": "probe_ml_systems",
+      "trigger": "post_submission",
+      "question": "How does **Online Softmax** (as used in FlashAttention) compute `max_logit` and `sum_exp` in a single streaming pass over vocabulary tiles without reading the `logits` array twice from HBM?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

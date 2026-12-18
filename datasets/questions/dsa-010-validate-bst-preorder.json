@@ -1,0 +1,110 @@
+{
+  "question_id": "DSA-010",
+  "slug": "validate-bst-preorder",
+  "title": "Validate BST from Level-Order Array",
+  "topic": "Trees",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["DSA", "Backend"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Trees", "Binary Search Trees", "Recursion & Range Bounds"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "is_valid_bst_array",
+  "parameter_order": ["nodes"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(n)",
+    "space": "O(h)"
+  },
+  "description_markdown": "Given a 0-indexed array `nodes` representing a binary tree in **complete level-order indexing** where `-1000000` denotes an absent (`null`) node, determine whether the tree is a **valid Binary Search Tree (BST)**.\n\nFor any valid node at index `i` (`nodes[i] != -1000000`):\n- Its left child is at index `2 * i + 1` (if within array bounds and not `-1000000`).\n- Its right child is at index `2 * i + 2` (if within array bounds and not `-1000000`).\n- Every node in its **entire left subtree** must have a key **strictly less** than `nodes[i]`.\n- Every node in its **entire right subtree** must have a key **strictly greater** than `nodes[i]`.\n\nAn empty tree (`[]` or `[-1000000]`) is considered a valid BST.\n\n### Example 1\n- **Input:** `nodes = [2, 1, 3]`\n- **Output:** `true`\n\n### Example 2\n- **Input:** `nodes = [5, 1, 6, -1000000, -1000000, 3, 7]`\n- **Output:** `false`\n- **Explanation:** Node `3` lies in the left child of `6`, which is inside the right subtree of root `5`, violating `3 > 5`.",
+  "constraints": [
+    "0 <= nodes.length <= 10^4",
+    "nodes[i] == -1000000 (sentinel for null) or -10^5 <= nodes[i] <= 10^5",
+    "Non-null nodes always have non-null parents (except index 0)."
+  ],
+  "starter_code": {
+    "python": "def is_valid_bst_array(nodes: list[int]) -> bool:\n    \"\"\"Return True if level-order tree array (with -1000000 as null) is a valid BST.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number[]} nodes\n * @return {boolean}\n */\nfunction is_valid_bst_array(nodes) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public boolean is_valid_bst_array(int[] nodes) {\n        // Write your solution here\n        return true;\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <climits>\nusing namespace std;\n\nbool is_valid_bst_array(vector<int>& nodes) {\n    // Write your solution here\n    return true;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "nodes": [2, 1, 3] },
+      "expected_output": true,
+      "explanation": "Left child 1 < 2 and right child 3 > 2"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "nodes": [5, 1, 4, -1000000, -1000000, 3, 6] },
+      "expected_output": false,
+      "explanation": "Root is 5, but right child is 4 (< 5)"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "nodes": [5, 1, 6, -1000000, -1000000, 3, 7] },
+      "expected_output": false,
+      "explanation": "Local parent check passes (3 < 6), but global ancestor bound fails (3 < 5 in right subtree)"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "nodes": [] },
+      "expected_output": true,
+      "explanation": "Empty tree is trivially a valid BST"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "nodes": [10, 5, 15, 2, 7, 12, 20] },
+      "expected_output": true,
+      "explanation": "Full 3-level balanced BST satisfies all strict bounds"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "nodes": [8, 8, 12] },
+      "expected_output": false,
+      "explanation": "Duplicate value 8 violates strict BST inequality"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(h)",
+      "source_code": "def is_valid_bst_array(nodes: list[int]) -> bool:\n    SENTINEL = -1000000\n    n = len(nodes)\n\n    def dfs(idx: int, low: float, high: float) -> bool:\n        if idx >= n or nodes[idx] == SENTINEL:\n            return True\n        val = nodes[idx]\n        if not (low < val < high):\n            return False\n        return dfs(2 * idx + 1, low, val) and dfs(2 * idx + 2, val, high)\n\n    return dfs(0, float('-inf'), float('inf'))\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(h)",
+      "source_code": "function is_valid_bst_array(nodes) {\n  const SENTINEL = -1000000;\n  function dfs(idx, low, high) {\n    if (idx >= nodes.length || nodes[idx] === SENTINEL) return true;\n    const val = nodes[idx];\n    if (val <= low || val >= high) return false;\n    return dfs(2 * idx + 1, low, val) && dfs(2 * idx + 2, val, high);\n  }\n  return dfs(0, -Infinity, Infinity);\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_correctness",
+      "trigger": "local_child_check_only",
+      "question": "Why is comparing each node only against its immediate left and right children insufficient to prove the BST property?"
+    },
+    {
+      "intent": "probe_tradeoffs",
+      "trigger": "post_submission",
+      "question": "Compare top-down `(min_bound, max_bound)` recursion against an iterative Morris inorder traversal in terms of auxiliary memory and early-exit behavior."
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

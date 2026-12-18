@@ -2,6 +2,17 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+ExpandedJobRole = Literal[
+    "SDE",
+    "Frontend",
+    "Backend",
+    "Full-Stack",
+    "AI/ML",
+    "Data Engineering",
+    "DevOps",
+    "Cybersecurity",
+]
+
 
 class SkillItem(BaseModel):
     skill: str = Field(..., min_length=1, max_length=80)
@@ -10,7 +21,7 @@ class SkillItem(BaseModel):
 
 class CandidatePreferencePayload(BaseModel):
     preferred_difficulty: Literal["Easy", "Medium", "Hard"] = "Medium"
-    preferred_duration_minutes: Literal[15, 30, 45] = 30
+    preferred_duration_minutes: Literal[15, 30, 45, 60] = 30
     preferred_languages: list[Literal["python", "javascript", "java", "cpp"]] = Field(
         default_factory=lambda: ["python"]
     )
@@ -40,8 +51,8 @@ class CandidateProfileResponse(BaseModel):
 
 class CandidateProfileUpdateRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=160)
-    target_role: Literal["SDE", "Frontend", "Backend", "AI/ML"] | None = None
-    experience_level: Literal["Fresher", "Junior", "Intermediate"] | None = None
+    target_role: ExpandedJobRole | None = None
+    experience_level: Literal["Fresher", "Junior", "Intermediate", "Senior"] | None = None
     primary_language: Literal["python", "javascript", "java", "cpp"] | None = None
     bio: str | None = Field(default=None, max_length=1000)
     skills: list[SkillItem] | None = None

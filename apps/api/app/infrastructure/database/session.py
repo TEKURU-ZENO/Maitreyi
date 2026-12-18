@@ -8,20 +8,30 @@ from app.core.config import get_settings
 
 
 def _build_engine(database_url: str) -> Engine:
+    cfg = get_settings()
     is_sqlite = database_url.startswith("sqlite")
-    connect_args = {"check_same_thread": False} if is_sqlite else {}
-    engine = create_engine(
-        database_url,
-        connect_args=connect_args,
-        pool_pre_ping=not is_sqlite,
-    )
     if is_sqlite:
+        engine = create_engine(
+            database_url,
+            connect_args={"check_same_thread": False, "timeout": 30},
+        )
+
         @event.listens_for(engine, "connect")
         def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute("PRAGMA journal_mode=WAL")
             cursor.close()
-    return engine
+
+        return engine
+
+    return create_engine(
+        database_url,
+        pool_pre_ping=True,
+        pool_size=cfg.db_pool_size,
+        max_overflow=cfg.db_max_overflow,
+        pool_recycle=cfg.db_pool_recycle_seconds,
+    )
 
 
 settings = get_settings()

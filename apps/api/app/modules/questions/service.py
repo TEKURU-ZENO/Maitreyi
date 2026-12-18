@@ -17,10 +17,10 @@ from app.modules.questions.schemas import (
     QuestionDetailResponse,
     QuestionSummaryResponse,
 )
+from app.modules.questions.verifier import compute_question_quality_score
 
 
 def validate_question_payload(raw: dict[str, Any]) -> None:
-    """Enforce Module 04 build gate: reference solution, constraints, hidden tests, and rubric required."""
     required_keys = [
         "question_id",
         "slug",
@@ -62,6 +62,7 @@ def upsert_question_from_dict(db: Session, raw: dict[str, Any]) -> Question:
             difficulty=raw["difficulty"],
             active_version=version_str,
             is_active=True,
+            review_status="APPROVED",
         )
         db.add(question)
         db.flush()
@@ -78,11 +79,16 @@ def upsert_question_from_dict(db: Session, raw: dict[str, Any]) -> Question:
             QuestionVersion.version == version_str,
         )
     )
+    interview_types = raw.get("interview_types") or ["DSA"]
+    attribution = str(raw.get("source_attribution", "MAITREYI Verified Problem Bank"))
+    license_id = str(raw.get("license", "CC-BY-4.0"))
+
     if qv is None:
         qv = QuestionVersion(
             question_id=question.id,
             version=version_str,
             description_markdown=raw["description_markdown"],
+            interview_types=interview_types,
             skills=raw.get("skills", []),
             supported_languages=raw.get("supported_languages", ["python"]),
             constraints=raw["constraints"],
@@ -93,11 +99,14 @@ def upsert_question_from_dict(db: Session, raw: dict[str, Any]) -> Question:
             comparison_mode=raw.get("comparison_mode", "exact"),
             followup_probes=raw.get("followup_probes", []),
             evaluation_rubric=raw["evaluation_rubric"],
+            source_attribution=attribution,
+            license_spdx=license_id,
         )
         db.add(qv)
         db.flush()
     else:
         qv.description_markdown = raw["description_markdown"]
+        qv.interview_types = interview_types
         qv.skills = raw.get("skills", [])
         qv.supported_languages = raw.get("supported_languages", ["python"])
         qv.constraints = raw["constraints"]
@@ -108,6 +117,8 @@ def upsert_question_from_dict(db: Session, raw: dict[str, Any]) -> Question:
         qv.comparison_mode = raw.get("comparison_mode", "exact")
         qv.followup_probes = raw.get("followup_probes", [])
         qv.evaluation_rubric = raw["evaluation_rubric"]
+        qv.source_attribution = attribution
+        qv.license_spdx = license_id
         db.query(TestCase).where(TestCase.question_version_id == qv.id).delete()
         db.query(ReferenceSolution).where(ReferenceSolution.question_version_id == qv.id).delete()
 
@@ -135,6 +146,9 @@ def upsert_question_from_dict(db: Session, raw: dict[str, Any]) -> Question:
             )
         )
 
+    db.flush()
+    db.refresh(qv)
+    qv.quality_score = compute_question_quality_score(qv)
     db.commit()
     db.refresh(question)
     return question
@@ -170,6 +184,7 @@ def list_verified_questions(
     db: Session,
     difficulty: str | None = None,
     topic: str | None = None,
+    interview_type: str | None = None,
 ) -> list[QuestionSummaryResponse]:
     stmt = select(Question).where(Question.is_active.is_(True)).order_by(Question.code.asc())
     if difficulty:
@@ -181,6 +196,9 @@ def list_verified_questions(
     results: list[QuestionSummaryResponse] = []
     for q in questions:
         qv = _get_active_version(db, q)
+        q_types = qv.interview_types or ["DSA"]
+        if interview_type and interview_type not in q_types:
+            continue
         results.append(
             QuestionSummaryResponse(
                 id=q.id,
@@ -189,9 +207,11 @@ def list_verified_questions(
                 title=q.title,
                 topic=q.topic,
                 difficulty=q.difficulty,
+                interview_types=q_types,
                 skills=qv.skills,
                 supported_languages=qv.supported_languages,
                 expected_complexity=qv.expected_complexity,
+                quality_score=qv.quality_score,
             )
         )
     return results
@@ -213,7 +233,6 @@ def get_question_detail(db: Session, identifier: str) -> QuestionDetailResponse:
         )
 
     qv = _get_active_version(db, question)
-    # STRICT SECURITY RULE: Only public test cases are returned to the candidate client
     public_cases = [
         PublicTestCaseResponse(
             id=tc.id,
@@ -232,14 +251,18 @@ def get_question_detail(db: Session, identifier: str) -> QuestionDetailResponse:
         title=question.title,
         topic=question.topic,
         difficulty=question.difficulty,
+        interview_types=qv.interview_types or ["DSA"],
         skills=qv.skills,
         supported_languages=qv.supported_languages,
         expected_complexity=qv.expected_complexity,
+        quality_score=qv.quality_score,
         version=qv.version,
         description_markdown=qv.description_markdown,
         constraints=qv.constraints,
         starter_code=qv.starter_code,
         entry_function=qv.entry_function,
         parameter_order=qv.parameter_order,
+        source_attribution=qv.source_attribution,
+        license_spdx=qv.license_spdx,
         public_test_cases=public_cases,
     )

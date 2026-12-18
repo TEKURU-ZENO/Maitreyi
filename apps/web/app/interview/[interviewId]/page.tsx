@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { CodingWorkspace } from "@/components/interview/coding-workspace";
 import { useAuth } from "@/hooks/use-auth";
@@ -21,37 +21,34 @@ export default function LiveInterviewRoomPage() {
     }
   }, [authLoading, user, router]);
 
+  const syncInterviewState = useCallback(async () => {
+    if (!params?.interviewId) return;
+    const recovered = await api.interviews.recover(params.interviewId);
+    let iv = recovered.interview;
+    if (iv.status === "CREATED") {
+      iv = await api.interviews.start(iv.id);
+    }
+    const idx = Math.min(
+      Math.max(iv.active_question_index, 0),
+      Math.max(iv.questions.length - 1, 0),
+    );
+    const activeSlug = iv.questions[idx]?.question_slug;
+    if (!activeSlug) {
+      throw new Error("Interview has no assigned verified questions.");
+    }
+    const q = await api.questions.get(activeSlug);
+    setInterview(iv);
+    setActiveQuestion(q);
+  }, [params?.interviewId]);
+
   useEffect(() => {
     if (!user || !params?.interviewId) return;
-    let cancelled = false;
-    async function loadRoom() {
-      try {
-        let iv = await api.interviews.get(params.interviewId);
-        if (iv.status === "CREATED") {
-          iv = await api.interviews.start(iv.id);
-        }
-        const firstSlug = iv.questions[0]?.question_slug;
-        if (!firstSlug) {
-          throw new Error("Interview has no assigned verified questions.");
-        }
-        const q = await api.questions.get(firstSlug);
-        if (!cancelled) {
-          setInterview(iv);
-          setActiveQuestion(q);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof ApiError ? err.message : "Unable to load interview room.",
-          );
-        }
-      }
-    }
-    void loadRoom();
-    return () => {
-      cancelled = true;
-    };
-  }, [user, params?.interviewId]);
+    syncInterviewState().catch((err) => {
+      setError(
+        err instanceof ApiError ? err.message : "Unable to load interview room.",
+      );
+    });
+  }, [user, params?.interviewId, syncInterviewState]);
 
   async function handleSelectQuestionSlug(slug: string) {
     const q = await api.questions.get(slug);
@@ -60,8 +57,8 @@ export default function LiveInterviewRoomPage() {
 
   async function handleCompleteInterview() {
     if (!interview) return;
-    await api.interviews.complete(interview.id);
-    router.push("/dashboard");
+    await api.evaluations.evaluate(interview.id, true);
+    router.push(`/reports/${interview.id}`);
   }
 
   if (authLoading || !user) return null;
@@ -77,7 +74,7 @@ export default function LiveInterviewRoomPage() {
   if (!interview || !activeQuestion) {
     return (
       <div className="min-h-screen bg-obsidian flex items-center justify-center text-sm text-slate-400">
-        Initializing MAITREYI Live Interview Room...
+        Recovering &amp; synchronizing MAITREYI Live Interview Room...
       </div>
     );
   }
@@ -88,6 +85,7 @@ export default function LiveInterviewRoomPage() {
       initialLanguage={interview.config_snapshot.programming_language}
       interview={interview}
       onSelectQuestionSlug={handleSelectQuestionSlug}
+      onInterviewMutated={syncInterviewState}
       onCompleteInterview={handleCompleteInterview}
     />
   );

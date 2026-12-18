@@ -5,6 +5,9 @@
   "topic": "Dynamic Programming",
   "difficulty": "Medium",
   "version": "1.0",
+  "interview_types": ["DSA", "Backend", "AI/ML"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
   "skills": ["Dynamic Programming", "Kadane's Algorithm", "Arrays"],
   "supported_languages": ["python", "javascript", "java", "cpp"],
   "entry_function": "max_subarray",
@@ -60,6 +63,13 @@
       "input_data": { "nums": [-1, 10, -2, 10, -15, 4] },
       "expected_output": 18,
       "explanation": "[10, -2, 10] bridges small dip to achieve 18"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "nums": [0, -3, 5, -2, 0, 4, -9] },
+      "expected_output": 7,
+      "explanation": "[5, -2, 0, 4] handles zeros inside active subarray"
     }
   ],
   "reference_solutions": [
@@ -81,6 +91,11 @@
       "intent": "probe_divide_and_conquer",
       "trigger": "kadane_submitted",
       "question": "Your O(n) scan is optimal sequentially. How would you solve this using Divide and Conquer if the array were partitioned across distributed workers?"
+    },
+    {
+      "intent": "probe_edge_cases",
+      "trigger": "post_submission",
+      "question": "If you also needed to return the start and end indices of the optimal subarray (choosing the shortest subarray on ties), what state variables would you add?"
     }
   ],
   "evaluation_rubric": {

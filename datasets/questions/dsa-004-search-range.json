@@ -1,0 +1,111 @@
+{
+  "question_id": "DSA-004",
+  "slug": "search-range",
+  "title": "Find First and Last Position in Sorted Array",
+  "topic": "Binary Search",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["DSA", "Backend", "Full-Stack"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Binary Search", "Arrays", "Boundary Invariants"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "search_range",
+  "parameter_order": ["nums", "target"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(log n)",
+    "space": "O(1)"
+  },
+  "description_markdown": "Given an array of integers `nums` sorted in **non-decreasing order**, find the starting and ending index of a given `target` value.\n\nIf `target` is not present in the array, return `[-1, -1]`.\n\nYou must design an algorithm with `O(log n)` runtime complexity.\n\n### Example 1\n- **Input:** `nums = [5, 7, 7, 8, 8, 10], target = 8`\n- **Output:** `[3, 4]`\n\n### Example 2\n- **Input:** `nums = [5, 7, 7, 8, 8, 10], target = 6`\n- **Output:** `[-1, -1]`",
+  "constraints": [
+    "0 <= nums.length <= 10^5",
+    "-10^9 <= nums[i] <= 10^9",
+    "nums is sorted in non-decreasing order.",
+    "-10^9 <= target <= 10^9"
+  ],
+  "starter_code": {
+    "python": "def search_range(nums: list[int], target: int) -> list[int]:\n    \"\"\"Return [first_index, last_index] of target in sorted nums, or [-1, -1].\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number[]} nums\n * @param {number} target\n * @return {number[]}\n */\nfunction search_range(nums, target) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int[] search_range(int[] nums, int target) {\n        // Write your solution here\n        return new int[]{-1, -1};\n    }\n}\n",
+    "cpp": "#include <vector>\nusing namespace std;\n\nvector<int> search_range(vector<int>& nums, int target) {\n    // Write your solution here\n    return {-1, -1};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "nums": [5, 7, 7, 8, 8, 10], "target": 8 },
+      "expected_output": [3, 4],
+      "explanation": "Target 8 appears at indices 3 and 4"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "nums": [5, 7, 7, 8, 8, 10], "target": 6 },
+      "expected_output": [-1, -1],
+      "explanation": "Target 6 does not exist in array"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "nums": [], "target": 0 },
+      "expected_output": [-1, -1],
+      "explanation": "Empty array returns [-1, -1]"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "nums": [4, 4, 4, 4, 4, 4], "target": 4 },
+      "expected_output": [0, 5],
+      "explanation": "All elements equal to target must still run in O(log n) without linear scan degradation"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "nums": [-15, -9, -9, -3, 0, 12], "target": -15 },
+      "expected_output": [0, 0],
+      "explanation": "Single occurrence at index 0"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "nums": [1, 2, 3, 5, 9, 9, 9], "target": 9 },
+      "expected_output": [4, 6],
+      "explanation": "Target span reaches end of array"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(log n)",
+      "space_complexity": "O(1)",
+      "source_code": "def search_range(nums: list[int], target: int) -> list[int]:\n    def find_bound(is_first: bool) -> int:\n        lo, hi = 0, len(nums) - 1\n        bound = -1\n        while lo <= hi:\n            mid = (lo + hi) // 2\n            if nums[mid] == target:\n                bound = mid\n                if is_first:\n                    hi = mid - 1\n                else:\n                    lo = mid + 1\n            elif nums[mid] < target:\n                lo = mid + 1\n            else:\n                hi = mid - 1\n        return bound\n\n    first = find_bound(True)\n    if first == -1:\n        return [-1, -1]\n    return [first, find_bound(False)]\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(log n)",
+      "space_complexity": "O(1)",
+      "source_code": "function search_range(nums, target) {\n  function findBound(isFirst) {\n    let lo = 0;\n    let hi = nums.length - 1;\n    let bound = -1;\n    while (lo <= hi) {\n      const mid = Math.floor((lo + hi) / 2);\n      if (nums[mid] === target) {\n        bound = mid;\n        if (isFirst) hi = mid - 1;\n        else lo = mid + 1;\n      } else if (nums[mid] < target) {\n        lo = mid + 1;\n      } else {\n        hi = mid - 1;\n      }\n    }\n    return bound;\n  }\n  const first = findBound(true);\n  if (first === -1) return [-1, -1];\n  return [first, findBound(false)];\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_complexity",
+      "trigger": "linear_expansion_from_mid",
+      "question": "If you find `target` via binary search and then expand outward with a `while` loop, what happens to your worst-case time complexity when all elements equal `target`?"
+    },
+    {
+      "intent": "probe_invariants",
+      "trigger": "two_binary_searches",
+      "question": "Can you express both boundary searches using a single `lower_bound(x)` helper, and what edge case occurs when `lower_bound(target + 1)` reaches the end of the array?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

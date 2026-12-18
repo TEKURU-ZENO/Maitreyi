@@ -1,0 +1,175 @@
+{
+  "question_id": "SQL-001",
+  "slug": "window-top-department-earners",
+  "title": "Department Top-N Window Aggregation",
+  "topic": "Database & SQL",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["Database", "Backend", "Data Engineering"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Window Functions", "DENSE_RANK Semantics", "Partitioned Sorting"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "top_department_salaries",
+  "parameter_order": ["records", "top_n"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(n log n)",
+    "space": "O(n)"
+  },
+  "description_markdown": "Implement an in-memory query execution operator equivalent to the SQL query:\n\n```sql\nWITH ranked AS (\n  SELECT department, employee, salary,\n         DENSE_RANK() OVER (PARTITION BY department ORDER BY salary DESC) AS rnk\n  FROM employees\n)\nSELECT department, employee, salary\nFROM ranked\nWHERE rnk <= :top_n\nORDER BY department ASC, salary DESC, employee ASC;\n```\n\nEach element of `records` is a 3-element string/numeric row `[department, employee, salary_str]` (where `salary_str` is a base-10 integer string such as `\"180000\"`).\n\nReturn the matching rows `[department, employee, salary_str]` where the employee's salary is among the **top `top_n` distinct salaries** in their `department`, ordered by:\n1. `department` ascending (lexicographical)\n2. numeric `salary` descending\n3. `employee` ascending (lexicographical)\n\n### Example 1\n- **Input:** `records = [[\"Eng\", \"Alice\", \"150\"], [\"Eng\", \"Bob\", \"180\"], [\"Eng\", \"Cara\", \"180\"], [\"Eng\", \"Dan\", \"120\"], [\"Sales\", \"Eve\", \"130\"]], top_n = 2`\n- **Output:** `[[\"Eng\", \"Bob\", \"180\"], [\"Eng\", \"Cara\", \"180\"], [\"Eng\", \"Alice\", \"150\"], [\"Sales\", \"Eve\", \"130\"]]`",
+  "constraints": [
+    "1 <= records.length <= 2 * 10^4",
+    "records[i] = [department, employee, salary_str]",
+    "1 <= top_n <= 100",
+    "0 <= int(salary_str) <= 10^9"
+  ],
+  "starter_code": {
+    "python": "def top_department_salaries(records: list[list[str]], top_n: int) -> list[list[str]]:\n    \"\"\"Execute DENSE_RANK() <= top_n partitioned by department, ordered by (dept ASC, salary DESC, emp ASC).\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {string[][]} records\n * @param {number} top_n\n * @return {string[][]}\n */\nfunction top_department_salaries(records, top_n) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public String[][] top_department_salaries(String[][] records, int top_n) {\n        // Write your solution here\n        return new String[][]{};\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nvector<vector<string>> top_department_salaries(vector<vector<string>>& records, int top_n) {\n    // Write your solution here\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": {
+        "records": [
+          ["Eng", "Alice", "150"],
+          ["Eng", "Bob", "180"],
+          ["Eng", "Cara", "180"],
+          ["Eng", "Dan", "120"],
+          ["Sales", "Eve", "130"]
+        ],
+        "top_n": 2
+      },
+      "expected_output": [
+        ["Eng", "Bob", "180"],
+        ["Eng", "Cara", "180"],
+        ["Eng", "Alice", "150"],
+        ["Sales", "Eve", "130"]
+      ],
+      "explanation": "DENSE_RANK keeps tied 180s at rank 1 and 150 at rank 2 (unlike RANK which would skip rank 2)"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": {
+        "records": [
+          ["Core", "Zoe", "90"],
+          ["Core", "Amy", "100"]
+        ],
+        "top_n": 1
+      },
+      "expected_output": [
+        ["Core", "Amy", "100"]
+      ],
+      "explanation": "Numeric comparison ensures 100 > 90 (lexicographic string comparison would wrongly rank '90' > '100')"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": {
+        "records": [
+          ["AI", "Raj", "200"],
+          ["AI", "Maya", "200"]
+        ],
+        "top_n": 1
+      },
+      "expected_output": [
+        ["AI", "Maya", "200"],
+        ["AI", "Raj", "200"]
+      ],
+      "explanation": "Ties at rank 1 ordered alphabetically by employee name ('Maya' before 'Raj')"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": {
+        "records": [
+          ["Ops", "Liam", "110"],
+          ["Ops", "Noah", "95"],
+          [" Data", "Ava", "140"]
+        ],
+        "top_n": 5
+      },
+      "expected_output": [
+        [" Data", "Ava", "140"],
+        ["Ops", "Liam", "110"],
+        ["Ops", "Noah", "95"]
+      ],
+      "explanation": "When department has fewer distinct salaries than top_n, all department rows are returned"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": {
+        "records": [
+          ["Sec", "D", "300"],
+          ["Sec", "C", "300"],
+          ["Sec", "B", "250"],
+          ["Sec", "A", "250"],
+          ["Sec", "E", "200"]
+        ],
+        "top_n": 2
+      },
+      "expected_output": [
+        ["Sec", "C", "300"],
+        ["Sec", "D", "300"],
+        ["Sec", "A", "250"],
+        ["Sec", "B", "250"]
+      ],
+      "explanation": "Multiple ties across both rank 1 and rank 2 exclude rank 3 (200)"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": {
+        "records": [
+          ["Infra", "Kai", "0"],
+          ["Infra", "Nia", "1000000"]
+        ],
+        "top_n": 1
+      },
+      "expected_output": [
+        ["Infra", "Nia", "1000000"]
+      ],
+      "explanation": "Handles extreme numeric ranges cleanly"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n log n)",
+      "space_complexity": "O(n)",
+      "source_code": "from collections import defaultdict\n\ndef top_department_salaries(records: list[list[str]], top_n: int) -> list[list[str]]:\n    by_dept: dict[str, list[tuple[int, str, str]]] = defaultdict(list)\n    for dept, emp, sal_str in records:\n        by_dept[dept].append((int(sal_str), emp, sal_str))\n\n    output: list[list[str]] = []\n    for dept in sorted(by_dept.keys()):\n        rows = sorted(by_dept[dept], key=lambda item: (-item[0], item[1]))\n        distinct_seen: set[int] = set()\n        for sal_int, emp, sal_str in rows:\n            if sal_int not in distinct_seen:\n                if len(distinct_seen) == top_n:\n                    break\n                distinct_seen.add(sal_int)\n            output.append([dept, emp, sal_str])\n    return output\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n log n)",
+      "space_complexity": "O(n)",
+      "source_code": "function top_department_salaries(records, top_n) {\n  const byDept = new Map();\n  for (const [dept, emp, salStr] of records) {\n    if (!byDept.has(dept)) byDept.set(dept, []);\n    byDept.get(dept).push({ sal: Number(salStr), emp, salStr });\n  }\n  const depts = Array.from(byDept.keys()).sort();\n  const out = [];\n  for (const dept of depts) {\n    const rows = byDept.get(dept).sort((a, b) => (b.sal - a.sal) || (a.emp < b.emp ? -1 : a.emp > b.emp ? 1 : 0));\n    const distinctSeen = new Set();\n    for (const r of rows) {\n      if (!distinctSeen.has(r.sal)) {\n        if (distinctSeen.size === top_n) break;\n        distinctSeen.add(r.sal);\n      }\n      out.push([dept, r.emp, r.salStr]);\n    }\n  }\n  return out;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_sql_semantics",
+      "trigger": "post_submission",
+      "question": "Contrast `ROW_NUMBER()`, `RANK()`, and `DENSE_RANK()` on our Example 1 dataset, and state which composite B-tree index in PostgreSQL eliminates the explicit `Sort` node for this window query."
+    },
+    {
+      "intent": "probe_efficiency",
+      "trigger": "full_sort_used",
+      "question": "If `records` has 50 million employees in a single department and `top_n = 3`, how can you avoid sorting all 50 million rows in that partition?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

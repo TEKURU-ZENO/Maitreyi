@@ -1,0 +1,111 @@
+{
+  "question_id": "SYS-001",
+  "slug": "distributed-token-bucket",
+  "title": "Distributed Token Bucket Rate Limiter",
+  "topic": "System Design",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["System Design", "Backend", "Cloud & DevOps"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Rate Limiting", "Token Bucket", "State Simulation"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "simulate_rate_limiter",
+  "parameter_order": ["capacity", "refill_per_sec", "timestamps"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(n)",
+    "space": "O(n)"
+  },
+  "description_markdown": "Implement a deterministic **Token Bucket Rate Limiter** simulator.\n\nA tenant's token bucket has a maximum burst size of `capacity` tokens (`capacity >= 1`) and refills continuously in 1-second integer steps at `refill_per_sec` tokens per second.\n\n- At time `t = 0`, the bucket starts **full** with `capacity` tokens.\n- You are given a **non-decreasing** list of integer request arrival times `timestamps` (in seconds, `t >= 0`).\n- When a request arrives at timestamp `t` (with previous processed timestamp `prev_t`, initialized to `0`):\n  1. Refill the bucket: `tokens = min(capacity, tokens + (t - prev_t) * refill_per_sec)`.\n  2. Update `prev_t = t`.\n  3. If `tokens >= 1`, consume `1` token (`tokens -= 1`) and **allow** the request (`true`). Otherwise **reject** the request (`false`) without modifying `tokens`.\n\nReturn a boolean list indicating whether each request in `timestamps` was allowed.\n\n### Example 1\n- **Input:** `capacity = 2, refill_per_sec = 1, timestamps = [0, 0, 0, 1, 1]`\n- **Output:** `[true, true, false, true, false]`",
+  "constraints": [
+    "1 <= capacity <= 10^6",
+    "0 <= refill_per_sec <= 10^5",
+    "1 <= timestamps.length <= 10^5",
+    "0 <= timestamps[0] <= timestamps[1] <= ... <= 10^9"
+  ],
+  "starter_code": {
+    "python": "def simulate_rate_limiter(capacity: int, refill_per_sec: int, timestamps: list[int]) -> list[bool]:\n    \"\"\"Return True/False decision for each request arrival timestamp.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number} capacity\n * @param {number} refill_per_sec\n * @param {number[]} timestamps\n * @return {boolean[]}\n */\nfunction simulate_rate_limiter(capacity, refill_per_sec, timestamps) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public boolean[] simulate_rate_limiter(int capacity, int refill_per_sec, int[] timestamps) {\n        // Write your solution here\n        return new boolean[timestamps.length];\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <algorithm>\nusing namespace std;\n\nvector<bool> simulate_rate_limiter(int capacity, int refill_per_sec, vector<int>& timestamps) {\n    // Write your solution here\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "capacity": 2, "refill_per_sec": 1, "timestamps": [0, 0, 0, 1, 1] },
+      "expected_output": [true, true, false, true, false],
+      "explanation": "Starts with 2 tokens at t=0 (allows 2, drops 3rd); refills +1 at t=1 (allows 4th, drops 5th)"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "capacity": 3, "refill_per_sec": 2, "timestamps": [0, 0, 0, 0, 2, 2, 2, 2] },
+      "expected_output": [true, true, true, false, true, true, true, false],
+      "explanation": "2-second gap adds 4 tokens but caps at capacity=3"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "capacity": 1, "refill_per_sec": 0, "timestamps": [5, 10, 15] },
+      "expected_output": [true, false, false],
+      "explanation": "Zero refill rate acts as a strict one-time quota of size capacity"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "capacity": 4, "refill_per_sec": 1, "timestamps": [10, 10, 10, 10, 10, 12, 12, 12] },
+      "expected_output": [true, true, true, true, false, true, true, false],
+      "explanation": "Initial idle period before t=10 does not exceed capacity=4; +2 tokens refilled at t=12"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "capacity": 2, "refill_per_sec": 5, "timestamps": [1, 1, 1, 2, 2, 2] },
+      "expected_output": [true, true, false, true, true, false],
+      "explanation": "High refill rate still strictly clamped by burst capacity=2"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "capacity": 5, "refill_per_sec": 1, "timestamps": [0, 1, 2, 3, 4, 5, 6] },
+      "expected_output": [true, true, true, true, true, true, true],
+      "explanation": "Steady 1 RPS matches refill_per_sec=1 indefinitely without drops"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(n)",
+      "source_code": "def simulate_rate_limiter(capacity: int, refill_per_sec: int, timestamps: list[int]) -> list[bool]:\n    tokens = capacity\n    prev_t = 0\n    decisions: list[bool] = []\n    for t in timestamps:\n        elapsed = t - prev_t\n        if elapsed > 0:\n            tokens = min(capacity, tokens + elapsed * refill_per_sec)\n            prev_t = t\n        if tokens >= 1:\n            tokens -= 1\n            decisions.append(True)\n        else:\n            decisions.append(False)\n    return decisions\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(n)",
+      "source_code": "function simulate_rate_limiter(capacity, refill_per_sec, timestamps) {\n  let tokens = capacity;\n  let prevT = 0;\n  const decisions = [];\n  for (const t of timestamps) {\n    const elapsed = t - prevT;\n    if (elapsed > 0) {\n      tokens = Math.min(capacity, tokens + elapsed * refill_per_sec);\n      prevT = t;\n    }\n    if (tokens >= 1) {\n      tokens -= 1;\n      decisions.push(true);\n    } else {\n      decisions.push(false);\n    }\n  }\n  return decisions;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_distributed_concurrency",
+      "trigger": "post_submission",
+      "question": "When deploying this token bucket across 20 stateless API gateway replicas backed by Redis, what race condition arises with separate `GET` and `SET` calls, and how does a Redis Lua script solve it atomically?"
+    },
+    {
+      "intent": "probe_clock_skew",
+      "trigger": "distributed_timestamps",
+      "question": "Why is using each API gateway node's local wall clock dangerous for `t - prev_t` in a multi-node cluster, and whose clock should be authoritative?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

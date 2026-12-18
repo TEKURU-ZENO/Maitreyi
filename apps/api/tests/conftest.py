@@ -9,10 +9,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 os.environ["ENVIRONMENT"] = "test"
 os.environ["EXECUTION_PROVIDER"] = "local_sandbox"
+os.environ["LLM_PROVIDER"] = "heuristic"
 os.environ["JWT_SECRET_KEY"] = "test-suite-jwt-secret-key-minimum-32-bytes"
-os.environ["EXECUTION_TIMEOUT_SECONDS"] = "2.0"
+os.environ["EXECUTION_TIMEOUT_SECONDS"] = "2.5"
 
 from app.core.config import get_settings
+from app.core.rate_limit import rate_limiter
 
 get_settings.cache_clear()
 
@@ -24,6 +26,7 @@ from app.modules.questions.service import seed_questions_from_directory
 
 @pytest.fixture()
 def client(tmp_path: Path) -> Generator[TestClient, None, None]:
+    rate_limiter.reset()
     db_file = tmp_path / "test_maitreyi.db"
     test_engine = create_engine(
         f"sqlite:///{db_file}",

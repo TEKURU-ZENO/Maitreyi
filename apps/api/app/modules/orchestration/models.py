@@ -5,7 +5,7 @@ from app.infrastructure.database.base import Base, TimestampMixin, new_uuid_str
 
 
 class InterviewEvent(Base, TimestampMixin):
-    """Append-only server-authoritative timeline of interview state transitions and actions."""
+    """Append-only server-authoritative hash-chained timeline of interview state transitions and actions."""
 
     __tablename__ = "interview_events"
     __table_args__ = (
@@ -22,6 +22,10 @@ class InterviewEvent(Base, TimestampMixin):
     sequence: Mapped[int] = mapped_column(Integer, nullable=False)
     event_type: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     actor: Mapped[str] = mapped_column(String(32), default="system", nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(16), default="1.0", nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), index=True, nullable=True)
+    prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    event_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
     interview = relationship("Interview", back_populates="events")

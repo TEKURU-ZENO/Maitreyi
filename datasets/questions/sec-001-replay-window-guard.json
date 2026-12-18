@@ -1,0 +1,110 @@
+{
+  "question_id": "SEC-001",
+  "slug": "anti-replay-sliding-window",
+  "title": "Packet Anti-Replay Sliding Window Guard",
+  "topic": "Cybersecurity",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["Cybersecurity", "Backend", "Networking"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Protocol Security", "Anti-Replay Bitmap", "Sliding Window"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "evaluate_packet_sequence",
+  "parameter_order": ["window_size", "sequence_numbers"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(n)",
+    "space": "O(window_size)"
+  },
+  "description_markdown": "Secure transport protocols over unreliable datagrams (such as **IPsec ESP**, **DTLS**, and **WireGuard**) defend against packet replay attacks while tolerating bounded out-of-order network delivery using an **anti-replay sliding window** of width `window_size` (`W >= 1`).\n\nValid sequence numbers are strictly positive integers (`seq >= 1`). Maintain `highest_seq` (initially `0`, the largest valid sequence number accepted so far). Process each packet sequence number `seq` in `sequence_numbers`:\n\n1. If `seq <= 0`: invalid sequence number -> **reject** (`false`).\n2. If `seq > highest_seq`: advance the window right edge `highest_seq = seq`, record `seq` as seen, and **accept** (`true`).\n3. Otherwise (`seq <= highest_seq`), the active trailing window is `[highest_seq - window_size + 1, highest_seq]`:\n   - If `seq < highest_seq - window_size + 1`: packet is too old (outside window) -> **reject** (`false`).\n   - If `seq` has **already been accepted** previously: replay / duplicate detected -> **reject** (`false`).\n   - Otherwise: out-of-order packet arriving within window for the first time -> record `seq` as seen and **accept** (`true`).\n\nReturn a boolean list with the accept/reject verdict for every packet.\n\n### Example 1\n- **Input:** `window_size = 4, sequence_numbers = [1, 2, 5, 3, 2, 1, 4]`\n- **Output:** `[true, true, true, true, false, false, true]`\n- **Explanation:**\n  - `1`, `2`, `5` advance `highest_seq` to `5` (active window `[2, 5]`).\n  - `3` arrives out-of-order inside `[2, 5]` and is accepted (`true`).\n  - Second `2` is inside `[2, 5]` but was already accepted -> replay rejected (`false`).\n  - Second `1` is `< 2` (outside active window `[2, 5]`) -> rejected (`false`).\n  - `4` arrives inside `[2, 5]` for the first time -> accepted (`true`).",
+  "constraints": [
+    "1 <= window_size <= 1024",
+    "1 <= sequence_numbers.length <= 10^5",
+    "-10^9 <= sequence_numbers[i] <= 10^9"
+  ],
+  "starter_code": {
+    "python": "def evaluate_packet_sequence(window_size: int, sequence_numbers: list[int]) -> list[bool]:\n    \"\"\"Return accept (True) / reject (False) verdict for each packet sequence number.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number} window_size\n * @param {number[]} sequence_numbers\n * @return {boolean[]}\n */\nfunction evaluate_packet_sequence(window_size, sequence_numbers) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public boolean[] evaluate_packet_sequence(int window_size, int[] sequence_numbers) {\n        // Write your solution here\n        return new boolean[sequence_numbers.length];\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <unordered_set>\nusing namespace std;\n\nvector<bool> evaluate_packet_sequence(int window_size, vector<int>& sequence_numbers) {\n    // Write your solution here\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "window_size": 4, "sequence_numbers": [1, 2, 5, 3, 2, 1, 4] },
+      "expected_output": [true, true, true, true, false, false, true],
+      "explanation": "Out-of-order 3 and 4 inside [2..5] accepted; duplicate 2 and expired 1 rejected"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "window_size": 3, "sequence_numbers": [0, -5, 1, 1, 2] },
+      "expected_output": [false, false, true, false, true],
+      "explanation": "Non-positive sequence numbers 0 and -5 rejected; duplicate 1 rejected"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "window_size": 1, "sequence_numbers": [1, 3, 2, 4] },
+      "expected_output": [true, true, false, true],
+      "explanation": "window_size=1 enforces strictly increasing sequence numbers"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "window_size": 4, "sequence_numbers": [10, 7, 6, 8, 9, 7] },
+      "expected_output": [true, true, false, true, true, false],
+      "explanation": "After 10, active window is [7..10]: 7, 8, 9 pass; boundary 6 (<7) and replayed 7 fail"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "window_size": 64, "sequence_numbers": [1, 100, 37, 36, 100, 50] },
+      "expected_output": [true, true, true, false, false, true],
+      "explanation": "Large jump 1 -> 100 shifts window to [37..100]; 37 passes, 36 expires, duplicate 100 fails"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "window_size": 5, "sequence_numbers": [5, 4, 3, 2, 1, 0] },
+      "expected_output": [true, true, true, true, true, false],
+      "explanation": "Reverse arrival 5..1 within window [1..5] all accepted; 0 rejected as non-positive"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(window_size)",
+      "source_code": "def evaluate_packet_sequence(window_size: int, sequence_numbers: list[int]) -> list[bool]:\n    highest = 0\n    seen: set[int] = set()\n    verdicts: list[bool] = []\n    for seq in sequence_numbers:\n        if seq <= 0:\n            verdicts.append(False)\n            continue\n        if seq > highest:\n            highest = seq\n            min_valid = highest - window_size + 1\n            if len(seen) > window_size * 2:\n                seen = {s for s in seen if s >= min_valid}\n            seen.add(seq)\n            verdicts.append(True)\n        else:\n            min_valid = highest - window_size + 1\n            if seq < min_valid or seq in seen:\n                verdicts.append(False)\n            else:\n                seen.add(seq)\n                verdicts.append(True)\n    return verdicts\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(window_size)",
+      "source_code": "function evaluate_packet_sequence(window_size, sequence_numbers) {\n  let highest = 0;\n  let seen = new Set();\n  const verdicts = [];\n  for (const seq of sequence_numbers) {\n    if (seq <= 0) {\n      verdicts.push(false);\n      continue;\n    }\n    if (seq > highest) {\n      highest = seq;\n      const minValid = highest - window_size + 1;\n      if (seen.size > window_size * 2) {\n        const nextSeen = new Set();\n        for (const s of seen) {\n          if (s >= minValid) nextSeen.add(s);\n        }\n        seen = nextSeen;\n      }\n      seen.add(seq);\n      verdicts.push(true);\n    } else {\n      const minValid = highest - window_size + 1;\n      if (seq < minValid || seen.has(seq)) {\n        verdicts.push(false);\n      } else {\n        seen.add(seq);\n        verdicts.push(true);\n      }\n    }\n  }\n  return verdicts;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_security_vulnerability",
+      "trigger": "advance_before_mac_verify",
+      "question": "In IPsec or WireGuard, what catastrophic denial-of-service vulnerability occurs if a receiver advances `highest_seq` **before** verifying the packet's cryptographic AEAD/HMAC authentication tag?"
+    },
+    {
+      "intent": "probe_bit_manipulation",
+      "trigger": "hash_set_used",
+      "question": "When `window_size == 64` inside a high-speed kernel network driver, how would you replace the hash set with a single `uint64_t` bitmask in `O(1)` time and zero heap allocations?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "question_id": "OS-001",
+  "slug": "lru-page-fault-counter",
+  "title": "LRU Page Replacement Fault Simulator",
+  "topic": "Operating Systems",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["Systems", "Backend", "Cloud & DevOps"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Operating Systems", "LRU Eviction", "Hash Map + Doubly Linked List"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "count_lru_page_faults",
+  "parameter_order": ["capacity", "pages"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(n)",
+    "space": "O(capacity)"
+  },
+  "description_markdown": "Simulate an operating system virtual-memory **Least Recently Used (LRU)** page replacement policy with `capacity` physical page frames (initially empty).\n\nGiven an ordered sequence of virtual page references `pages`, process each requested `page_id` in order:\n- **Page Hit:** If `page_id` is already resident in physical memory, mark it as most-recently-used (no page fault).\n- **Page Fault:** If `page_id` is **not** resident, increment the page-fault counter. If physical memory already holds `capacity` pages, evict the **least-recently-used** resident page before loading `page_id` as most-recently-used.\n\nReturn the total number of **page faults**.\n\n### Example 1\n- **Input:** `capacity = 3, pages = [7, 0, 1, 2, 0, 3, 0, 4]`\n- **Output:** `6`\n\n### Example 2\n- **Input:** `capacity = 2, pages = [1, 2, 1, 2, 1]`\n- **Output:** `2`",
+  "constraints": [
+    "1 <= capacity <= 10^4",
+    "0 <= pages.length <= 10^5",
+    "0 <= pages[i] <= 10^6"
+  ],
+  "starter_code": {
+    "python": "def count_lru_page_faults(capacity: int, pages: list[int]) -> int:\n    \"\"\"Return total page faults incurred under LRU replacement with `capacity` frames.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number} capacity\n * @param {number[]} pages\n * @return {number}\n */\nfunction count_lru_page_faults(capacity, pages) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int count_lru_page_faults(int capacity, int[] pages) {\n        // Write your solution here\n        return 0;\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <list>\n#include <unordered_map>\nusing namespace std;\n\nint count_lru_page_faults(int capacity, vector<int>& pages) {\n    // Write your solution here\n    return 0;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "capacity": 3, "pages": [7, 0, 1, 2, 0, 3, 0, 4] },
+      "expected_output": 6,
+      "explanation": "Faults on 7, 0, 1, 2 (evicts 7), hit 0, fault 3 (evicts 1), hit 0, fault 4 (evicts 2)"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "capacity": 2, "pages": [1, 2, 1, 2, 1] },
+      "expected_output": 2,
+      "explanation": "Cold misses on 1 and 2; subsequent alternating accesses are all hits"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "capacity": 1, "pages": [5, 5, 6, 5] },
+      "expected_output": 3,
+      "explanation": "Single frame faults on 5, hits on 5, faults on 6 (evicts 5), faults on 5"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "capacity": 4, "pages": [] },
+      "expected_output": 0,
+      "explanation": "Empty reference string causes 0 page faults"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "capacity": 3, "pages": [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5] },
+      "expected_output": 10,
+      "explanation": "Classic Belady reference string under LRU (capacity=3 yields 10 faults; capacity=4 yields 8, avoiding Belady's anomaly)"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "capacity": 3, "pages": [1, 2, 3, 1, 4, 3, 5] },
+      "expected_output": 5,
+      "explanation": "Refreshing page 1 before 4 evicts page 2 so page 3 remains resident (hit), then refreshing 3 before 5 evicts 1"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(capacity)",
+      "source_code": "from collections import OrderedDict\n\ndef count_lru_page_faults(capacity: int, pages: list[int]) -> int:\n    frames: OrderedDict[int, None] = OrderedDict()\n    faults = 0\n    for page in pages:\n        if page in frames:\n            frames.move_to_end(page)\n        else:\n            faults += 1\n            if len(frames) == capacity:\n                frames.popitem(last=False)\n            frames[page] = None\n    return faults\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(capacity)",
+      "source_code": "function count_lru_page_faults(capacity, pages) {\n  const frames = new Map();\n  let faults = 0;\n  for (const page of pages) {\n    if (frames.has(page)) {\n      frames.delete(page);\n      frames.set(page, true);\n    } else {\n      faults++;\n      if (frames.size === capacity) {\n        const oldest = frames.keys().next().value;\n        frames.delete(oldest);\n      }\n      frames.set(page, true);\n    }\n  }\n  return faults;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_os_internals",
+      "trigger": "post_submission",
+      "question": "Why do real hardware MMUs and OS kernels (e.g., Linux) use the **CLOCK / Second-Chance** approximation with hardware PTE access bits instead of maintaining a strict doubly-linked LRU list on every memory load/store instruction?"
+    },
+    {
+      "intent": "probe_theory",
+      "trigger": "belady_anomaly",
+      "question": "Explain why LRU never suffers from **Belady's Anomaly** (where adding more physical frames increases page faults), whereas FIFO replacement does."
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

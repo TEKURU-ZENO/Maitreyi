@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class PublicTestCaseResponse(BaseModel):
@@ -18,9 +18,11 @@ class QuestionSummaryResponse(BaseModel):
     title: str
     topic: str
     difficulty: str
+    interview_types: list[str] = Field(default_factory=lambda: ["DSA"])
     skills: list[str]
     supported_languages: list[str]
     expected_complexity: dict[str, str]
+    quality_score: float = 95.0
 
 
 class QuestionDetailResponse(QuestionSummaryResponse):
@@ -30,4 +32,6 @@ class QuestionDetailResponse(QuestionSummaryResponse):
     starter_code: dict[str, str]
     entry_function: str
     parameter_order: list[str]
+    source_attribution: str = "MAITREYI Verified Problem Bank"
+    license_spdx: str = "CC-BY-4.0"
     public_test_cases: list[PublicTestCaseResponse]

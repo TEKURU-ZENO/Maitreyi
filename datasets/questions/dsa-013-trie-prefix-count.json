@@ -1,0 +1,129 @@
+{
+  "question_id": "DSA-013",
+  "slug": "trie-prefix-matching",
+  "title": "Prefix Trie Query Matcher",
+  "topic": "Tries",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["DSA", "Backend", "Full-Stack"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Tries", "Prefix Trees", "String Indexing"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "count_prefix_matches",
+  "parameter_order": ["words", "queries"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(sum(|w|) + sum(|q|))",
+    "space": "O(sum(|w|))"
+  },
+  "description_markdown": "You are given a list of lowercase dictionary strings `words` (which may contain duplicates) and a list of prefix strings `queries`.\n\nBuild a **Prefix Trie** over `words` where each Trie node tracks how many inserted words pass through that prefix, and return an integer array `result` where `result[i]` is the number of entries in `words` that start with `queries[i]`.\n\n### Example 1\n- **Input:** `words = [\"apple\", \"app\", \"apricot\", \"banana\", \"app\"], queries = [\"ap\", \"app\", \"ban\", \"cat\"]`\n- **Output:** `[4, 3, 1, 0]`\n\n### Example 2\n- **Input:** `words = [\"code\", \"coder\", \"coding\"], queries = [\"cod\", \"code\", \"coderz\"]`\n- **Output:** `[3, 2, 0]`",
+  "constraints": [
+    "1 <= words.length <= 2 * 10^4",
+    "1 <= queries.length <= 2 * 10^4",
+    "1 <= words[i].length, queries[j].length <= 50",
+    "All strings consist of lowercase English letters 'a'-'z'."
+  ],
+  "starter_code": {
+    "python": "def count_prefix_matches(words: list[str], queries: list[str]) -> list[int]:\n    \"\"\"Return list of prefix match counts in words for each query in queries.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {string[]} words\n * @param {string[]} queries\n * @return {number[]}\n */\nfunction count_prefix_matches(words, queries) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int[] count_prefix_matches(String[] words, String[] queries) {\n        // Write your solution here\n        return new int[queries.length];\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <string>\nusing namespace std;\n\nvector<int> count_prefix_matches(vector<string>& words, vector<string>& queries) {\n    // Write your solution here\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": {
+        "words": ["apple", "app", "apricot", "banana", "app"],
+        "queries": ["ap", "app", "ban", "cat"]
+      },
+      "expected_output": [4, 3, 1, 0],
+      "explanation": "Duplicate 'app' increments prefix counts for 'a', 'ap', and 'app' twice"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": {
+        "words": ["code", "coder", "coding"],
+        "queries": ["cod", "code", "coderz"]
+      },
+      "expected_output": [3, 2, 0],
+      "explanation": "'cod' matches all 3, 'code' matches 2, 'coderz' exceeds leaf depth"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": {
+        "words": ["alpha", "beta"],
+        "queries": ["g", "al", "beta"]
+      },
+      "expected_output": [0, 1, 1],
+      "explanation": "Exact full-word prefix match returns 1"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": {
+        "words": ["a", "aa", "aaa", "aaaa"],
+        "queries": ["a", "aa", "aaa", "aaaa", "aaaaa"]
+      },
+      "expected_output": [4, 3, 2, 1, 0],
+      "explanation": "Chain of nested single-character extensions"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": {
+        "words": ["trie", "trie", "trie"],
+        "queries": ["t", "tr", "trie", "tries"]
+      },
+      "expected_output": [3, 3, 3, 0],
+      "explanation": "All identical words accumulate count 3 along path"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": {
+        "words": ["maitreyi", "matrix", "metric", "micro"],
+        "queries": ["m", "ma", "mat", "me", "z"]
+      },
+      "expected_output": [4, 2, 1, 1, 0],
+      "explanation": "Branching factor verification at root and depth 2"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(sum(|w|) + sum(|q|))",
+      "space_complexity": "O(sum(|w|))",
+      "source_code": "class _TrieNode:\n    __slots__ = ('children', 'prefix_count')\n    def __init__(self) -> None:\n        self.children: dict[str, _TrieNode] = {}\n        self.prefix_count = 0\n\ndef count_prefix_matches(words: list[str], queries: list[str]) -> list[int]:\n    root = _TrieNode()\n    for word in words:\n        node = root\n        for ch in word:\n            nxt = node.children.get(ch)\n            if nxt is None:\n                nxt = _TrieNode()\n                node.children[ch] = nxt\n            node = nxt\n            node.prefix_count += 1\n\n    results: list[int] = []\n    for q in queries:\n        node = root\n        matched = True\n        for ch in q:\n            nxt = node.children.get(ch)\n            if nxt is None:\n                matched = False\n                break\n            node = nxt\n        results.append(node.prefix_count if matched else 0)\n    return results\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(sum(|w|) + sum(|q|))",
+      "space_complexity": "O(sum(|w|))",
+      "source_code": "function count_prefix_matches(words, queries) {\n  const root = { children: new Map(), count: 0 };\n  for (const word of words) {\n    let node = root;\n    for (const ch of word) {\n      if (!node.children.has(ch)) {\n        node.children.set(ch, { children: new Map(), count: 0 });\n      }\n      node = node.children.get(ch);\n      node.count++;\n    }\n  }\n  return queries.map((q) => {\n    let node = root;\n    for (const ch of q) {\n      if (!node.children.has(ch)) return 0;\n      node = node.children.get(ch);\n    }\n    return node.count;\n  });\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_tradeoffs",
+      "trigger": "trie_vs_binary_search",
+      "question": "Compare your Prefix Trie against sorting `words` and running two binary searches (`bisect_left(q)` and `bisect_left(q + '{')`) in terms of memory overhead and query latency."
+    },
+    {
+      "intent": "probe_system_design",
+      "trigger": "post_submission",
+      "question": "If this Trie powered a search autocomplete service with 50 million long phrases, how would compressing single-child chains into a Radix Tree (PATRICIA Trie) reduce memory footprint and CPU cache misses?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

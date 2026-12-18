@@ -1,0 +1,146 @@
+{
+  "question_id": "NET-001",
+  "slug": "longest-prefix-ip-router",
+  "title": "Longest-Prefix CIDR Route Lookup",
+  "topic": "Networking",
+  "difficulty": "Hard",
+  "version": "1.0",
+  "interview_types": ["Networking", "Cloud & DevOps", "Backend", "System Design"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["IPv4 Bitmasking", "Longest Prefix Match", "Bitwise Trie / CIDR"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "match_longest_cidr",
+  "parameter_order": ["routes", "ip"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(R)",
+    "space": "O(1)"
+  },
+  "description_markdown": "Implement an IPv4 routing table **Longest Prefix Match (LPM)** lookup.\n\nYou are given:\n- `routes`: a list of `[cidr_block, next_hop]` pairs (e.g., `[\"10.0.0.0/8\", \"gw-core\"]`), where `cidr_block` is an IPv4 address followed by `/prefix_len` (`0 <= prefix_len <= 32`).\n- `ip`: a destination IPv4 address string in dotted-decimal notation (e.g., `\"10.24.1.9\"`).\n\nA route `network/prefix_len` matches `ip` if the top `prefix_len` most-significant bits of `ip` equal the top `prefix_len` most-significant bits of `network` (a `/0` default route matches every IPv4 address).\n\nReturn the `next_hop` of the matching route with the **largest `prefix_len`**. If multiple matching routes share the exact same maximum `prefix_len`, return the one appearing **earliest** in `routes`. If no route matches, return `\"DROP\"`.\n\n### Example 1\n- **Input:** `routes = [[\"0.0.0.0/0\", \"gw-wan\"], [\"10.0.0.0/8\", \"gw-vpc\"], [\"10.24.0.0/16\", \"gw-subnet\"]], ip = \"10.24.1.9\"`\n- **Output:** `\"gw-subnet\"`\n\n### Example 2\n- **Input:** `routes = [[\"192.168.1.0/24\", \"gw-lan\"]], ip = \"172.16.0.5\"`\n- **Output:** `\"DROP\"`",
+  "constraints": [
+    "1 <= routes.length <= 10^4",
+    "All IPv4 octets are valid integers in [0, 255]",
+    "0 <= prefix_len <= 32"
+  ],
+  "starter_code": {
+    "python": "def match_longest_cidr(routes: list[list[str]], ip: str) -> str:\n    \"\"\"Return next_hop for the longest matching CIDR prefix, or 'DROP' if none matches.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {string[][]} routes\n * @param {string} ip\n * @return {string}\n */\nfunction match_longest_cidr(routes, ip) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public String match_longest_cidr(String[][] routes, String ip) {\n        // Write your solution here\n        return \"DROP\";\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <string>\nusing namespace std;\n\nstring match_longest_cidr(vector<vector<string>>& routes, string ip) {\n    // Write your solution here\n    return \"DROP\";\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": {
+        "routes": [
+          ["0.0.0.0/0", "gw-wan"],
+          ["10.0.0.0/8", "gw-vpc"],
+          ["10.24.0.0/16", "gw-subnet"]
+        ],
+        "ip": "10.24.1.9"
+      },
+      "expected_output": "gw-subnet",
+      "explanation": "Matches /0, /8, and /16; longest prefix /16 wins"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": {
+        "routes": [
+          ["192.168.1.0/24", "gw-lan"]
+        ],
+        "ip": "172.16.0.5"
+      },
+      "expected_output": "DROP",
+      "explanation": "No matching route and no default /0 fallback"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": {
+        "routes": [
+          ["10.1.1.128/25", "gw-upper"],
+          ["10.1.1.0/25", "gw-lower"]
+        ],
+        "ip": "10.1.1.130"
+      },
+      "expected_output": "gw-upper",
+      "explanation": "Sub-octet /25 bitmask distinguishes 10.1.1.128..255 from 10.1.1.0..127"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": {
+        "routes": [
+          ["0.0.0.0/0", "gw-default"],
+          ["172.16.0.0/12", "gw-private"]
+        ],
+        "ip": "8.8.8.8"
+      },
+      "expected_output": "gw-default",
+      "explanation": "Tests /0 shift edge case (32-bit shift overflow in C++/JS if not guarded)"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": {
+        "routes": [
+          ["203.0.113.42/31", "gw-p2p"],
+          ["203.0.113.43/32", "gw-host"]
+        ],
+        "ip": "203.0.113.43"
+      },
+      "expected_output": "gw-host",
+      "explanation": "Exact /32 host route overrides /31 point-to-point subnet"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": {
+        "routes": [
+          ["192.168.10.99/24", "gw-noncanonical"],
+          ["192.168.0.0/16", "gw-supernet"]
+        ],
+        "ip": "192.168.10.5"
+      },
+      "expected_output": "gw-noncanonical",
+      "explanation": "Non-zero host bits in CIDR input (192.168.10.99/24) must be masked properly against /24"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(R)",
+      "space_complexity": "O(1)",
+      "source_code": "def _ip_to_u32(addr: str) -> int:\n    a, b, c, d = (int(part) for part in addr.split('.'))\n    return (a << 24) | (b << 16) | (c << 8) | d\n\ndef match_longest_cidr(routes: list[list[str]], ip: str) -> str:\n    target = _ip_to_u32(ip)\n    best_len = -1\n    best_hop = 'DROP'\n    for cidr, hop in routes:\n        net_str, plen_str = cidr.split('/')\n        plen = int(plen_str)\n        mask = 0 if plen == 0 else ((0xFFFFFFFF << (32 - plen)) & 0xFFFFFFFF)\n        if (target & mask) == (_ip_to_u32(net_str) & mask):\n            if plen > best_len:\n                best_len = plen\n                best_hop = hop\n    return best_hop\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(R)",
+      "space_complexity": "O(1)",
+      "source_code": "function match_longest_cidr(routes, ip) {\n  function ipToU32(addr) {\n    const p = addr.split('.').map(Number);\n    return (((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0);\n  }\n  const target = ipToU32(ip);\n  let bestLen = -1;\n  let bestHop = 'DROP';\n  for (const [cidr, hop] of routes) {\n    const [netStr, plenStr] = cidr.split('/');\n    const plen = Number(plenStr);\n    const mask = plen === 0 ? 0 : ((~0 << (32 - plen)) >>> 0);\n    if (((target & mask) >>> 0) === ((ipToU32(netStr) & mask) >>> 0)) {\n      if (plen > bestLen) {\n        bestLen = plen;\n        bestHop = hop;\n      }\n    }\n  }\n  return bestHop;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_bit_manipulation",
+      "trigger": "shift_by_32_hazard",
+      "question": "In JavaScript, Java, C, and C++, what value does `0xFFFFFFFF << 32` evaluate to when `prefix_len == 0`, and why is that a frequent production bug in CIDR parsers?"
+    },
+    {
+      "intent": "probe_system_design",
+      "trigger": "post_submission",
+      "question": "Core BGP routers hold ~1 million IPv4 prefixes and forward tens of millions of packets per second. How do multi-bit stride tries (or DIR-24-8 tables) achieve `O(1)` memory lookups per packet instead of scanning `O(R)` routes?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

@@ -1,4 +1,4 @@
-from sqlalchemy import Float, ForeignKey, JSON, String, Text
+from sqlalchemy import Boolean, Float, ForeignKey, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infrastructure.database.base import Base, TimestampMixin, new_uuid_str
@@ -15,11 +15,23 @@ class Evaluation(Base, TimestampMixin):
         nullable=False,
     )
     rubric_version: Mapped[str] = mapped_column(String(24), default="1.0", nullable=False)
-    evaluator_version: Mapped[str] = mapped_column(String(32), default="1.0", nullable=False)
+    evaluator_version: Mapped[str] = mapped_column(String(32), default="2.0", nullable=False)
     overall_score: Mapped[float] = mapped_column(Float, nullable=False)
+    deterministic_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    reasoning_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    communication_score: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     confidence: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    assisted_ratio: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     dimension_scores: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     missing_evidence: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    contradictory_evidence: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    strengths: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    weaknesses: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    recommendations: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    is_overridden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    original_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    override_reviewer_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    override_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     evidence_items: Mapped[list["EvaluationEvidence"]] = relationship(
         "EvaluationEvidence",
@@ -41,6 +53,7 @@ class EvaluationEvidence(Base, TimestampMixin):
     dimension: Mapped[str] = mapped_column(String(64), nullable=False)
     evidence_type: Mapped[str] = mapped_column(String(32), nullable=False)
     evidence_ref_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    quote: Mapped[str | None] = mapped_column(Text, nullable=True)
     rationale: Mapped[str] = mapped_column(Text, nullable=False)
 
     evaluation: Mapped["Evaluation"] = relationship("Evaluation", back_populates="evidence_items")

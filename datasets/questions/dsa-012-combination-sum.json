@@ -1,0 +1,111 @@
+{
+  "question_id": "DSA-012",
+  "slug": "combination-sum",
+  "title": "Unique Combination Sums",
+  "topic": "Backtracking",
+  "difficulty": "Medium",
+  "version": "1.0",
+  "interview_types": ["DSA", "Backend", "Full-Stack"],
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Backtracking", "Pruning", "Combinatorics"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "combination_sum_count",
+  "parameter_order": ["candidates", "target"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(N^(T/M))",
+    "space": "O(T)"
+  },
+  "description_markdown": "Given an array of **distinct** positive integers `candidates` and a target integer `target`, return the **number of unique combinations** of `candidates` where the chosen numbers sum to `target`.\n\nThe same number may be chosen from `candidates` an **unlimited number of times**. Two combinations are considered identical if the frequency of every chosen number is the same (order does not create a distinct combination: `[2, 2, 3]` and `[2, 3, 2]` count as **one** combination).\n\n### Example 1\n- **Input:** `candidates = [2, 3, 6, 7], target = 7`\n- **Output:** `2`\n- **Explanation:** The two unique combinations are `[2, 2, 3]` and `[7]`.\n\n### Example 2\n- **Input:** `candidates = [2, 3, 5], target = 8`\n- **Output:** `3`\n- **Explanation:** The three unique combinations are `[2, 2, 2, 2]`, `[2, 3, 3]`, and `[3, 5]`.",
+  "constraints": [
+    "1 <= candidates.length <= 30",
+    "2 <= candidates[i] <= 40",
+    "All elements of candidates are distinct.",
+    "1 <= target <= 60"
+  ],
+  "starter_code": {
+    "python": "def combination_sum_count(candidates: list[int], target: int) -> int:\n    \"\"\"Return the count of unique combinations from candidates summing to target.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {number[]} candidates\n * @param {number} target\n * @return {number}\n */\nfunction combination_sum_count(candidates, target) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public int combination_sum_count(int[] candidates, int target) {\n        // Write your solution here\n        return 0;\n    }\n}\n",
+    "cpp": "#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint combination_sum_count(vector<int>& candidates, int target) {\n    // Write your solution here\n    return 0;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "candidates": [2, 3, 6, 7], "target": 7 },
+      "expected_output": 2,
+      "explanation": "[2, 2, 3] and [7]"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "candidates": [2, 3, 5], "target": 8 },
+      "expected_output": 3,
+      "explanation": "[2, 2, 2, 2], [2, 3, 3], and [3, 5]"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "candidates": [2], "target": 1 },
+      "expected_output": 0,
+      "explanation": "No positive candidate can sum to 1"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "candidates": [3, 7, 11], "target": 5 },
+      "expected_output": 0,
+      "explanation": "Target 5 cannot be formed by 3, 7, or 11"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "candidates": [2, 4, 6, 8], "target": 12 },
+      "expected_output": 9,
+      "explanation": "9 unordered partitions of 12 using {2, 4, 6, 8}"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "candidates": [5, 10, 15], "target": 15 },
+      "expected_output": 3,
+      "explanation": "[5, 5, 5], [5, 10], and [15]"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(len(candidates) * target)",
+      "space_complexity": "O(target)",
+      "source_code": "def combination_sum_count(candidates: list[int], target: int) -> int:\n    ordered = sorted(candidates)\n    count = 0\n\n    def backtrack(start_idx: int, remaining: int) -> None:\n        nonlocal count\n        if remaining == 0:\n            count += 1\n            return\n        for i in range(start_idx, len(ordered)):\n            val = ordered[i]\n            if val > remaining:\n                break\n            backtrack(i, remaining - val)\n\n    backtrack(0, target)\n    return count\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(len(candidates) * target)",
+      "space_complexity": "O(target)",
+      "source_code": "function combination_sum_count(candidates, target) {\n  const ordered = candidates.slice().sort((a, b) => a - b);\n  let count = 0;\n  function backtrack(startIdx, remaining) {\n    if (remaining === 0) {\n      count++;\n      return;\n    }\n    for (let i = startIdx; i < ordered.length; i++) {\n      if (ordered[i] > remaining) break;\n      backtrack(i, remaining - ordered[i]);\n    }\n  }\n  backtrack(0, target);\n  return count;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_correctness",
+      "trigger": "permutation_double_counting",
+      "question": "In backtracking (or 1D DP), why does iterating `i` from `start_idx` (or iterating coins in the outer loop) prevent counting `[2, 3, 2]` and `[2, 2, 3]` as separate combinations?"
+    },
+    {
+      "intent": "probe_complexity",
+      "trigger": "backtracking_vs_dp",
+      "question": "Since this problem asks for the count rather than enumerating every combination list, how can you reduce exponential backtracking to polynomial `O(len(candidates) * target)` dynamic programming, and when would backtracking still be required?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}
