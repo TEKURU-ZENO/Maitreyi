@@ -1,0 +1,46 @@
+from sqlalchemy import Float, ForeignKey, JSON, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.infrastructure.database.base import Base, TimestampMixin, new_uuid_str
+
+
+class Evaluation(Base, TimestampMixin):
+    __tablename__ = "evaluations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid_str)
+    interview_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("interviews.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    rubric_version: Mapped[str] = mapped_column(String(24), default="1.0", nullable=False)
+    evaluator_version: Mapped[str] = mapped_column(String(32), default="1.0", nullable=False)
+    overall_score: Mapped[float] = mapped_column(Float, nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    dimension_scores: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    missing_evidence: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+
+    evidence_items: Mapped[list["EvaluationEvidence"]] = relationship(
+        "EvaluationEvidence",
+        back_populates="evaluation",
+        cascade="all, delete-orphan",
+    )
+
+
+class EvaluationEvidence(Base, TimestampMixin):
+    __tablename__ = "evaluation_evidence"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid_str)
+    evaluation_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("evaluations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    dimension: Mapped[str] = mapped_column(String(64), nullable=False)
+    evidence_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    evidence_ref_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+
+    evaluation: Mapped["Evaluation"] = relationship("Evaluation", back_populates="evidence_items")

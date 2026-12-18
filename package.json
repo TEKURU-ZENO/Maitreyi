@@ -1,0 +1,16 @@
+{
+  "name": "maitreyi-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MAITREYI — AI Technical Interview Intelligence Platform",
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm --prefix apps/web run dev",
+    "build:web": "npm --prefix apps/web run build",
+    "lint:web": "npm --prefix apps/web run lint",
+    "typecheck:web": "npm --prefix apps/web run typecheck"
+  }
+}

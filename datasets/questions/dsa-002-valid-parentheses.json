@@ -1,0 +1,101 @@
+{
+  "question_id": "DSA-002",
+  "slug": "valid-parentheses",
+  "title": "Valid Parentheses",
+  "topic": "Stacks",
+  "difficulty": "Easy",
+  "version": "1.0",
+  "skills": ["Stacks", "Strings", "Edge-Case Analysis"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "is_valid",
+  "parameter_order": ["s"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(n)",
+    "space": "O(n)"
+  },
+  "description_markdown": "Given a string `s` containing just the characters `'('`, `')'`, `'{'`, `'}'`, `'['` and `']'`, determine if the input string is **valid**.\n\nAn input string is valid if:\n1. Open brackets are closed by the same type of brackets.\n2. Open brackets are closed in the correct LIFO order.\n3. Every close bracket has a corresponding open bracket of the same type.\n\n### Example 1\n- **Input:** `s = \"()[]{}\"`\n- **Output:** `true`\n\n### Example 2\n- **Input:** `s = \"(]\"`\n- **Output:** `false`",
+  "constraints": [
+    "1 <= s.length <= 10^4",
+    "s consists of parentheses only '()[]{}'."
+  ],
+  "starter_code": {
+    "python": "def is_valid(s: str) -> bool:\n    \"\"\"Return True if bracket sequence s is balanced, False otherwise.\"\"\"\n    # Write your solution here\n    pass\n",
+    "javascript": "/**\n * @param {string} s\n * @return {boolean}\n */\nfunction is_valid(s) {\n  // Write your solution here\n}\n",
+    "java": "import java.util.*;\n\nclass Solution {\n    public boolean is_valid(String s) {\n        // Write your solution here\n        return false;\n    }\n}\n",
+    "cpp": "#include <string>\n#include <stack>\nusing namespace std;\n\nbool is_valid(string s) {\n    // Write your solution here\n    return false;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "s": "()" },
+      "expected_output": true,
+      "explanation": "Single valid pair"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "s": "()[]{}" },
+      "expected_output": true,
+      "explanation": "Sequential balanced pairs"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "s": "(]" },
+      "expected_output": false,
+      "explanation": "Mismatched closing bracket"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "s": "([{}])" },
+      "expected_output": true,
+      "explanation": "Deeply nested valid brackets"
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "s": "(((" },
+      "expected_output": false,
+      "explanation": "Unclosed opening brackets left on stack"
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "s": "]" },
+      "expected_output": false,
+      "explanation": "Closing bracket with empty stack"
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(n)",
+      "source_code": "def is_valid(s: str) -> bool:\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack: list[str] = []\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return len(stack) == 0\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(n)",
+      "space_complexity": "O(n)",
+      "source_code": "function is_valid(s) {\n  const pairs = { ')': '(', ']': '[', '}': '{' };\n  const stack = [];\n  for (const ch of s) {\n    if (pairs[ch]) {\n      if (stack.length === 0 || stack.pop() !== pairs[ch]) return false;\n    } else {\n      stack.push(ch);\n    }\n  }\n  return stack.length === 0;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_edge_cases",
+      "trigger": "post_submission",
+      "question": "What happens to your space complexity in the worst case, and which input pattern triggers maximum stack growth?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.35,
+    "problem_solving": 0.20,
+    "algorithmic_efficiency": 0.15,
+    "technical_understanding": 0.15,
+    "code_quality": 0.10,
+    "communication": 0.05
+  }
+}

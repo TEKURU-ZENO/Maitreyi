@@ -1,0 +1,46 @@
+name: MAITREYI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-tests:
+    name: FastAPI Unit & Integration Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+      - name: Run Pytest
+        env:
+          DATABASE_URL: sqlite:///./test_ci.db
+          EXECUTION_PROVIDER: local_sandbox
+          JWT_SECRET_KEY: ci-test-secret-key-at-least-32-bytes-long
+        run: pytest -v
+
+  web-build:
+    name: Next.js Typecheck & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck & Build
+        run: |
+          npm run typecheck
+          npm run build
