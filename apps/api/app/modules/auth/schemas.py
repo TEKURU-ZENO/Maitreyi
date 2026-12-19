@@ -101,3 +101,13 @@ class ActionTokenDispatchResponse(BaseModel):
     status: str
     message: str
     dev_token: str | None = None
+
+
+class WebSocketTicketRequest(BaseModel):
+    interview_id: str = Field(..., min_length=4, max_length=64)
+
+
+class WebSocketTicketResponse(BaseModel):
+    ticket: str
+    interview_id: str
+    expires_in_seconds: int

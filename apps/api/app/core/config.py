@@ -32,12 +32,13 @@ class Settings(BaseSettings):
     db_pool_recycle_seconds: int = 1800
     data_retention_days: int = 365
 
-    # Authentication & tokens
+    # Authentication, Refresh Sessions & Ephemeral WebSocket Tickets
     jwt_secret_key: str = "maitreyi-dev-supabase-compatible-jwt-secret-key-change-in-prod"
     supabase_jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24
     refresh_token_expire_days: int = 14
+    ws_ticket_expire_seconds: int = 60
 
     # Execution Engine
     execution_provider: Literal["auto", "judge0", "local_sandbox"] = "auto"
@@ -48,19 +49,54 @@ class Settings(BaseSettings):
     execution_max_processes: int = 32
     enable_code_security_guard: bool = True
 
-    # Modular LLM Intelligence Layer (OpenAI / Gemini OpenAI-compatible + deterministic heuristic fallback)
-    llm_provider: Literal["auto", "openai_compatible", "heuristic"] = "auto"
+    # Multi-Tier LLM Intelligence Layer:
+    # "auto" -> Cloud (OpenAI / Gemini / Groq / Moonshot Kimi) if API key present
+    #        -> Local LLM (Ollama / LM Studio preferring Qwen or Kimi) if reachable
+    #        -> Explicit Heuristic fallback (transparently flagged in API & UI)
+    llm_provider: Literal["auto", "openai_compatible", "local_llm", "heuristic"] = "auto"
+
+    # Tier 1: Cloud OpenAI-Compatible Credentials (set ANY ONE in .env to activate cloud AI)
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"
     llm_primary_model: str = "gpt-4o-mini"
     llm_secondary_model: str = "gpt-4o-mini"
-    llm_timeout_seconds: float = 20.0
-    llm_max_retries: int = 2
 
-    # Seeding (migrations are authoritative in production)
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    gemini_model: str = "gemini-2.5-flash"
+
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "qwen/qwen3-32b"
+
+    moonshot_api_key: str = ""
+    moonshot_base_url: str = "https://api.moonshot.ai/v1"
+    kimi_model: str = "kimi-k2-0711-preview"
+
+    # Tier 2: Automatic Local LLM Fallback (Ollama / LM Studio / vLLM — prefers Qwen & Kimi)
+    local_llm_enabled: bool = True
+    ollama_base_url: str = "http://localhost:11434"
+    lmstudio_base_url: str = "http://localhost:1234/v1"
+    local_llm_preferred_models: list[str] = Field(
+        default_factory=lambda: [
+            "qwen2.5-coder:7b",
+            "qwen2.5-coder:3b",
+            "qwen3:8b",
+            "qwen2.5:7b",
+            "kimi",
+            "llama3:8b",
+            "llama3.2:1b",
+        ]
+    )
+
+    llm_timeout_seconds: float = 35.0
+    llm_max_retries: int = 1
+
+    # Seeding & Isolated Repo Workspaces
     auto_create_schema_in_dev: bool = True
     auto_seed_questions: bool = True
     datasets_dir: Path = DEFAULT_DATASETS_DIR
+    repo_workspaces_root: Path = REPO_ROOT / ".maitreyi_workspaces"
 
     @property
     def effective_jwt_secret(self) -> str:

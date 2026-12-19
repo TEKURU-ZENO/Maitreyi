@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { MonacoCodeEditor } from "@/components/editor/monaco-code-editor";
 import { InterviewerPanelPreview } from "@/components/interviewer/interviewer-panel-preview";
-import { api, ApiError, getWebSocketUrl } from "@/lib/api-client";
+import { api, ApiError, buildCleanWebSocketUrl } from "@/lib/api-client";
 import type {
   ExecutionResultResponse,
   InterviewResponse,
@@ -66,44 +66,85 @@ export function CodingWorkspace({
   const [probeCounter, setProbeCounter] = useState(0);
   const initializedRef = useRef(false);
 
-  // Authenticated WebSocket room connection + heartbeat (Phase 2.4)
+  // Single-use 60s Ticket WebSocket connection via Sec-WebSocket-Protocol (zero JWTs in URL!)
   useEffect(() => {
     if (!interview?.id) return;
     let ws: WebSocket | null = null;
     let pingInterval: number | null = null;
-    try {
-      ws = new WebSocket(getWebSocketUrl(interview.id));
-      ws.onopen = () => {
-        setWsConnected(true);
-        pingInterval = window.setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "ping" }));
+    let cancelled = false;
+
+    async function connectSecureWs() {
+      try {
+        const ticketResp = await api.auth.createWsTicket(interview!.id);
+        if (cancelled) return;
+        ws = new WebSocket(buildCleanWebSocketUrl(interview!.id), [
+          "maitreyi.v1",
+          `ticket.${ticketResp.ticket}`,
+        ]);
+        ws.onopen = () => {
+          setWsConnected(true);
+          pingInterval = window.setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "ping" }));
+            }
+          }, 15000);
+        };
+        ws.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (typeof msg.remaining_seconds === "number") {
+              setRemainingSeconds(msg.remaining_seconds);
+            }
+            if (msg.type === "interviewer.message") {
+              setProbeCounter((c) => c + 1);
+            }
+          } catch {
+            // ignore malformed WS frames
           }
-        }, 15000);
-      };
-      ws.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(ev.data);
-          if (typeof msg.remaining_seconds === "number") {
-            setRemainingSeconds(msg.remaining_seconds);
-          }
-          if (msg.type === "interviewer.message") {
-            setProbeCounter((c) => c + 1);
-          }
-        } catch {
-          // ignore malformed WS frames
-        }
-      };
-      ws.onclose = () => setWsConnected(false);
-      ws.onerror = () => setWsConnected(false);
-    } catch {
-      setWsConnected(false);
+        };
+        ws.onclose = () => setWsConnected(false);
+        ws.onerror = () => setWsConnected(false);
+      } catch {
+        setWsConnected(false);
+      }
     }
+
+    void connectSecureWs();
     return () => {
+      cancelled = true;
       if (pingInterval) window.clearInterval(pingInterval);
       if (ws) ws.close();
     };
   }, [interview?.id]);
+
+  // Privacy-conscious focus & visibility context signals (Phase D)
+  useEffect(() => {
+    if (!interview?.id || interview.status === "COMPLETED") return;
+    const onVis = () => {
+      if (document.visibilityState === "hidden") {
+        void api.integrity
+          .postSignal(interview.id, {
+            signal_type: "tab_hidden",
+            question_id: question.id,
+          })
+          .catch(() => {});
+      }
+    };
+    const onBlur = () => {
+      void api.integrity
+        .postSignal(interview.id, {
+          signal_type: "window_blur",
+          question_id: question.id,
+        })
+        .catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [interview?.id, interview?.status, question.id]);
 
   // Local 1-second tick synchronized against server expires_at
   useEffect(() => {
@@ -590,7 +631,19 @@ export function CodingWorkspace({
             <MonacoCodeEditor
               language={language}
               value={code}
-              onChange={setCode}
+              onChange={(nextVal) => {
+                const delta = nextVal.length - code.length;
+                if (interview?.id && initializedRef.current && delta >= 180) {
+                  void api.integrity
+                    .postSignal(interview.id, {
+                      signal_type: "large_paste",
+                      question_id: question.id,
+                      details: { char_delta: delta },
+                    })
+                    .catch(() => {});
+                }
+                setCode(nextVal);
+              }}
               onShortcutRun={() => void executeCode("run")}
             />
           </div>

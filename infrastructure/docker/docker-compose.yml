@@ -8,9 +8,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-maitreyi_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-maitreyi}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app_net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-maitreyi} -d ${POSTGRES_DB:-maitreyi}"]
       interval: 5s
@@ -23,14 +25,29 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
+    networks:
+      - app_net
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Optional Local LLM Inference Container (Qwen 2.5 Coder / Qwen 3 via Ollama)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: maitreyi-ollama
+    profiles: ["local-llm"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - app_net
 
   judge0-db:
     image: postgres:16-alpine
@@ -40,6 +57,8 @@ services:
       - ./judge0.conf
     volumes:
       - judge0_postgres_data:/var/lib/postgresql/data
+    networks:
+      - judge0_isolated_net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U judge0"]
       interval: 5s
@@ -56,7 +75,10 @@ services:
       - docker-entrypoint.sh --appendonly no --requirepass "$$REDIS_PASSWORD"
     env_file:
       - ./judge0.conf
+    networks:
+      - judge0_isolated_net
 
+  # Hardened Execution API (bound strictly to localhost / internal app_net; zero blanket privileged mode)
   judge0-server:
     image: judge0/judge0:1.13.1
     container_name: maitreyi-judge0-server
@@ -64,14 +86,31 @@ services:
     volumes:
       - ./judge0.conf:/judge0.conf:ro
     ports:
-      - "2358:2358"
-    privileged: true
+      - "127.0.0.1:2358:2358"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 128
+    cpus: 1.0
+    networks:
+      - app_net
+      - judge0_isolated_net
     depends_on:
       judge0-db:
         condition: service_healthy
       judge0-redis:
         condition: service_started
 
+  # Hardened Execution Worker on `internal: true` network (zero outbound internet / SSRF blocked!)
+  # Production recommendation: pair with `--runtime=sysbox-runc` or Firecracker microVM host pool.
   judge0-workers:
     image: judge0/judge0:1.13.1
     container_name: maitreyi-judge0-workers
@@ -79,12 +118,35 @@ services:
     command: ["./scripts/workers"]
     volumes:
       - ./judge0.conf:/judge0.conf:ro
-    privileged: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SYS_ADMIN
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 128
+    cpus: 1.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    networks:
+      - judge0_isolated_net
     depends_on:
       judge0-server:
         condition: service_started
+
+networks:
+  app_net:
+    driver: bridge
+  judge0_isolated_net:
+    driver: bridge
+    internal: true
 
 volumes:
   postgres_data:
   redis_data:
   judge0_postgres_data:
+  ollama_data:

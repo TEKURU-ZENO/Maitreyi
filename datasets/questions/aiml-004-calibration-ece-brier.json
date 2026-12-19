@@ -1,0 +1,105 @@
+{
+  "question_id": "AIML-004",
+  "slug": "expected-calibration-error-bps",
+  "title": "Classifier Expected Calibration Error (ECE)",
+  "topic": "Model Evaluation & Calibration",
+  "difficulty": "Medium",
+  "interview_types": ["AI/ML", "Data Engineering"],
+  "version": "1.0",
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Probability Calibration", "Model Evaluation", "AI/ML Engineering"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "compute_ece_bps",
+  "parameter_order": ["confidences_pct", "correct_labels", "num_bins"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(N + B)",
+    "space": "O(B)"
+  },
+  "description_markdown": "Given `N` model predictions with integer confidence percentages `confidences_pct[i]` in `[0, 100]` and binary correctness flags `correct_labels[i]` in `{0, 1}`, partition predictions into `num_bins` equal-width intervals over `[0, 100]`.\n\nAssign prediction `p` (`0 <= p <= 100`) to bin index `min(num_bins - 1, (p * num_bins) // 100)`.\n\nCompute the **Expected Calibration Error** in **basis points** (`round(ECE * 10000)`), where:\n\n`ECE = sum_{b} (|B_b| / N) * | acc(B_b) - conf(B_b) |` (with `acc` and `conf` expressed on `[0.0, 1.0]`).",
+  "constraints": [
+    "1 <= N <= 10^5",
+    "1 <= num_bins <= 20",
+    "0 <= confidences_pct[i] <= 100"
+  ],
+  "starter_code": {
+    "python": "def compute_ece_bps(confidences_pct: list[int], correct_labels: list[int], num_bins: int) -> int:\n    \"\"\"Return Expected Calibration Error in basis points (0..10000).\"\"\"\n    pass\n",
+    "javascript": "function compute_ece_bps(confidences_pct, correct_labels, num_bins) {\n  // Write your solution here\n}\n",
+    "java": "class Solution {\n    public int compute_ece_bps(int[] confidences_pct, int[] correct_labels, int num_bins) {\n        return 0;\n    }\n}\n",
+    "cpp": "#include <vector>\nusing namespace std;\nint compute_ece_bps(vector<int>& confidences_pct, vector<int>& correct_labels, int num_bins) {\n    return 0;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "confidences_pct": [80, 80, 80, 80, 80], "correct_labels": [1, 1, 1, 1, 0], "num_bins": 5 },
+      "expected_output": 0,
+      "explanation": "80% confidence with 4/5 = 80% accuracy -> perfectly calibrated (0 bps)."
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "confidences_pct": [90, 90], "correct_labels": [0, 0], "num_bins": 10 },
+      "expected_output": 9000,
+      "explanation": "90% confidence with 0% accuracy -> |0.0 - 0.9| = 0.90 = 9000 bps."
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "confidences_pct": [25, 25, 75, 75], "correct_labels": [0, 1, 1, 1], "num_bins": 2 },
+      "expected_output": 2500,
+      "explanation": "Bin 0: |0.5 - 0.25|=0.25 (weight 0.5); Bin 1: |1.0 - 0.75|=0.25 (weight 0.5) => ECE=0.25 (2500 bps)."
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "confidences_pct": [100, 0], "correct_labels": [1, 0], "num_bins": 10 },
+      "expected_output": 0,
+      "explanation": "Boundary p=100 clamps cleanly into bin num_bins-1 without IndexError."
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "confidences_pct": [60, 60, 60, 60], "correct_labels": [1, 0, 0, 0], "num_bins": 4 },
+      "expected_output": 3500,
+      "explanation": "|0.25 - 0.60| = 0.35 = 3500 bps."
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "confidences_pct": [50], "correct_labels": [1], "num_bins": 5 },
+      "expected_output": 5000,
+      "explanation": "Single prediction |1.0 - 0.50| = 5000 bps."
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(N + B)",
+      "space_complexity": "O(B)",
+      "source_code": "def compute_ece_bps(confidences_pct: list[int], correct_labels: list[int], num_bins: int) -> int:\n    n = len(confidences_pct)\n    counts = [0] * num_bins\n    conf_sums = [0.0] * num_bins\n    acc_sums = [0] * num_bins\n    for p, y in zip(confidences_pct, correct_labels):\n        b = min(num_bins - 1, (p * num_bins) // 100)\n        counts[b] += 1\n        conf_sums[b] += p / 100.0\n        acc_sums[b] += y\n    ece = 0.0\n    for b in range(num_bins):\n        if counts[b] > 0:\n            ece += abs(acc_sums[b] - conf_sums[b]) / n\n    return int(round(ece * 10000))\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(N + B)",
+      "space_complexity": "O(B)",
+      "source_code": "function compute_ece_bps(confidences_pct, correct_labels, num_bins) {\n  const n = confidences_pct.length;\n  const counts = Array(num_bins).fill(0), confSums = Array(num_bins).fill(0), accSums = Array(num_bins).fill(0);\n  for (let i = 0; i < n; i++) {\n    const b = Math.min(num_bins - 1, Math.floor((confidences_pct[i] * num_bins) / 100));\n    counts[b]++;\n    confSums[b] += confidences_pct[i] / 100;\n    accSums[b] += correct_labels[i];\n  }\n  let ece = 0;\n  for (let b = 0; b < num_bins; b++) {\n    if (counts[b] > 0) ece += Math.abs(accSums[b] - confSums[b]) / n;\n  }\n  return Math.round(ece * 10000);\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_calibration_vs_discrimination",
+      "trigger": "post_submission",
+      "question": "Can a classifier achieve 0.0 ECE while still having useless ROC-AUC (0.5)? Give a concrete example and explain how post-hoc temperature scaling affects ECE vs accuracy."
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.30,
+    "problem_solving": 0.22,
+    "algorithmic_efficiency": 0.18,
+    "technical_understanding": 0.18,
+    "code_quality": 0.07,
+    "communication": 0.05
+  }
+}

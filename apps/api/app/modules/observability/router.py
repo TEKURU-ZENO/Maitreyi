@@ -5,8 +5,12 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.benchmarks.research_validation import (
+    run_human_agreement_and_archetype_research_suite,
+)
 from app.core.middleware import metrics_registry
 from app.infrastructure.database.session import get_db
+from app.integrations.llm.client import get_public_llm_status
 from app.integrations.llm.models import LLMCallLog
 from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.models import User
@@ -27,11 +31,28 @@ def deep_healthcheck(db: Session = Depends(get_db)) -> dict[str, Any]:
         db_ok = False
 
     exec_health = get_execution_health()
+    llm_status = get_public_llm_status()
     return {
         "status": "ok" if db_ok else "degraded",
         "database_connected": db_ok,
         "execution": exec_health.model_dump(),
+        "llm": llm_status,
     }
+
+
+@router.get("/llm-status")
+def read_llm_status(refresh: bool = False) -> dict[str, Any]:
+    """Exposes active AI provider tier (Cloud OpenAI/Gemini/Groq/Kimi, Local Ollama Qwen/Kimi, or Heuristic fallback)."""
+    return get_public_llm_status(force_refresh=refresh)
+
+
+@router.post("/research-validation")
+def execute_research_validation(
+    _current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Runs the 3-rater expert human panel agreement, fairness, calibration, and Candidate A/B/C study."""
+    return run_human_agreement_and_archetype_research_suite(db)
 
 
 @router.get("/metrics")

@@ -1,0 +1,111 @@
+{
+  "question_id": "AIML-002",
+  "slug": "causal-scaled-dot-product-attention",
+  "title": "Causal Scaled Dot-Product Self-Attention",
+  "topic": "Deep Learning & Transformers",
+  "difficulty": "Hard",
+  "interview_types": ["AI/ML", "Technical", "Mixed"],
+  "version": "1.0",
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Transformers", "Deep Learning", "Numerical Stability", "AI/ML Engineering"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "causal_attention_milli",
+  "parameter_order": ["q", "k", "v"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(T^2 * d)",
+    "space": "O(T^2)"
+  },
+  "description_markdown": "Implement single-head **causal scaled dot-product self-attention** over sequence length `T` and head dimension `d`:\n\n`Attention(Q, K, V) = softmax((Q K^T) / sqrt(d) + M_causal) V`\n\nwhere `M_causal[i][j] = 0` if `j <= i` and `-infinity` if `j > i` (preventing token `i` from attending to future tokens `j > i`).\n\nReturn the output matrix `T x d` with every element scaled by `1000` and rounded to the nearest integer (`round(val * 1000)`).\n\n### Example\n- **Input:** `q = [[1, 0], [0, 1]], k = [[1, 0], [0, 1]], v = [[10, 20], [30, 40]]`\n- **Output:** `[[10000, 20000], [23395, 33395]]`",
+  "constraints": [
+    "1 <= T <= 64",
+    "1 <= d <= 64",
+    "-50 <= q[i][c], k[i][c], v[i][c] <= 50",
+    "Subtract row-wise maximum logit before exp() for numerical stability."
+  ],
+  "starter_code": {
+    "python": "import math\n\ndef causal_attention_milli(q: list[list[int]], k: list[list[int]], v: list[list[int]]) -> list[list[int]]:\n    \"\"\"Return causal self-attention output scaled by 1000 and rounded to nearest int.\"\"\"\n    pass\n",
+    "javascript": "function causal_attention_milli(q, k, v) {\n  // Write your solution here\n}\n",
+    "java": "class Solution {\n    public int[][] causal_attention_milli(int[][] q, int[][] k, int[][] v) {\n        return new int[][]{};\n    }\n}\n",
+    "cpp": "#include <vector>\nusing namespace std;\nvector<vector<int>> causal_attention_milli(vector<vector<int>>& q, vector<vector<int>>& k, vector<vector<int>>& v) {\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "q": [[1, 0], [0, 1]], "k": [[1, 0], [0, 1]], "v": [[10, 20], [30, 40]] },
+      "expected_output": [[10000, 20000], [23395, 33395]],
+      "explanation": "Token 0 attends only to token 0; token 1 attends to 0 and 1 scaled by sqrt(2)."
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "q": [[2]], "k": [[3]], "v": [[5]] },
+      "expected_output": [[5000]],
+      "explanation": "Single-token sequence always assigns weight 1.0 to itself."
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "q": [[0, 0], [0, 0]], "k": [[1, 2], [3, 4]], "v": [[2, 6], [6, 10]] },
+      "expected_output": [[2000, 6000], [4000, 8000]],
+      "explanation": "Zero query yields uniform causal weights (1.0 on row 0; 0.5, 0.5 on row 1)."
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "q": [[50, 50], [50, 50]], "k": [[50, 50], [50, 50]], "v": [[1, 3], [5, 7]] },
+      "expected_output": [[1000, 3000], [3000, 5000]],
+      "explanation": "Large dot products (5000 / sqrt(2)) require max-subtraction stability to avoid exp overflow."
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "q": [[1], [1], [1]], "k": [[0], [0], [0]], "v": [[3], [6], [9]] },
+      "expected_output": [[3000], [4500], [6000]],
+      "explanation": "3-step uniform causal running average: 3, 4.5, 6."
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "q": [[1, -1], [-1, 1]], "k": [[1, -1], [1, -1]], "v": [[4, 0], [0, 8]] },
+      "expected_output": [[4000, 0], [2000, 4000]],
+      "explanation": "Equal keys produce equal logits for row 1 despite negative query."
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(T^2 * d)",
+      "space_complexity": "O(T^2)",
+      "source_code": "import math\n\ndef causal_attention_milli(q: list[list[int]], k: list[list[int]], v: list[list[int]]) -> list[list[int]]:\n    t_len = len(q)\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    out: list[list[int]] = []\n    for i in range(t_len):\n        logits = []\n        for j in range(i + 1):\n            dot = sum(q[i][c] * k[j][c] for c in range(d))\n            logits.append(dot * scale)\n        m = max(logits)\n        exps = [math.exp(x - m) for x in logits]\n        denom = sum(exps)\n        weights = [e / denom for e in exps]\n        row: list[int] = []\n        for c in range(len(v[0])):\n            val = sum(weights[j] * v[j][c] for j in range(i + 1))\n            row.append(int(round(val * 1000)))\n        out.append(row)\n    return out\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(T^2 * d)",
+      "space_complexity": "O(T^2)",
+      "source_code": "function causal_attention_milli(q, k, v) {\n  const T = q.length, d = q[0].length, scale = 1 / Math.sqrt(d);\n  const out = [];\n  for (let i = 0; i < T; i++) {\n    const logits = [];\n    for (let j = 0; j <= i; j++) {\n      let dot = 0;\n      for (let c = 0; c < d; c++) dot += q[i][c] * k[j][c];\n      logits.push(dot * scale);\n    }\n    const m = Math.max(...logits);\n    const exps = logits.map((x) => Math.exp(x - m));\n    const denom = exps.reduce((a, b) => a + b, 0);\n    const row = [];\n    for (let c = 0; c < v[0].length; c++) {\n      let val = 0;\n      for (let j = 0; j <= i; j++) val += (exps[j] / denom) * v[j][c];\n      row.push(Math.round(val * 1000));\n    }\n    out.push(row);\n  }\n  return out;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_kv_cache_complexity",
+      "trigger": "post_submission",
+      "question": "During autoregressive decoding of token T+1, why does materializing the full T x T attention matrix hurt memory bandwidth, and how do KV-caching and FlashAttention change the HBM IO complexity?"
+    },
+    {
+      "intent": "probe_scaling_factor",
+      "trigger": "post_submission",
+      "question": "Why do we divide QK^T by sqrt(d) rather than d, assuming Q and K entries have unit variance? What happens to softmax gradients if we omit that scaling?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.30,
+    "problem_solving": 0.22,
+    "algorithmic_efficiency": 0.18,
+    "technical_understanding": 0.18,
+    "code_quality": 0.07,
+    "communication": 0.05
+  }
+}

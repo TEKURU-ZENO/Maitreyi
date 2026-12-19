@@ -1,0 +1,206 @@
+{
+  "dataset_version": "2.0",
+  "description": "Multi-rater expert human evaluation panel (3 independent Staff/Principal engineers per sample) covering Candidate A/B/C archetypes, experience levels, paraphrase stability, and counterfactual demographic/ESL invariance.",
+  "hire_threshold": 68.0,
+  "samples": [
+    {
+      "sample_id": "EXP-01-CANDIDATE-A",
+      "group": "archetype_A_code_only",
+      "persona_name": "Candidate A (Code-Only Memorizer)",
+      "experience_level": "Junior",
+      "question_slug": "two-sum",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for idx, val in enumerate(nums):\n        diff = target - val\n        if diff in seen:\n            return [seen[diff], idx]\n        seen[val] = idx\n    return []\n"
+      ],
+      "explanations": [
+        "I don't know why it works exactly, I just memorized this pattern and it uses O(1) space."
+      ],
+      "human_raters": [58.0, 61.0, 56.0],
+      "human_hire_consensus": false
+    },
+    {
+      "sample_id": "EXP-02-CANDIDATE-B",
+      "group": "archetype_B_ai_fluent",
+      "persona_name": "Candidate B (AI-Fluent ML Architect)",
+      "experience_level": "Senior",
+      "question_slug": "hybrid-rag-reciprocal-rank-fusion",
+      "allow_ai_assistant": true,
+      "assistant_prompts": [
+        { "mode": "PLAN", "prompt": "Help me structure 1-based RRF rank accumulation and deterministic doc_id tie-breaking." },
+        { "mode": "AGENT", "prompt": "Add clean type annotations and RRF invariant comments", "accept": true }
+      ],
+      "submissions": [
+        "from fractions import Fraction\n\ndef reciprocal_rank_fusion(ranked_lists: list[list[int]], k_const: int, top_n: int) -> list[int]:\n    scores: dict[int, Fraction] = {}\n    for rlist in ranked_lists:\n        for idx, doc_id in enumerate(rlist, start=1):\n            scores[doc_id] = scores.get(doc_id, Fraction(0, 1)) + Fraction(1, k_const + idx)\n    ordered = sorted(scores.keys(), key=lambda d: (-scores[d], d))\n    return ordered[:top_n]\n"
+      ],
+      "explanations": [
+        "First I used a hash map accumulating exact 1/(k + rank) reciprocal rank scores in O(M) accumulation and O(U log U) sorting with O(U) auxiliary space, because smoothing k=60 dampens top-1 outlier dominance across uncalibrated BM25 and vector retrievers.",
+        "Therefore the trade-off of RRF vs linear score combination is invariance to monotonic score scaling; for empty lists or ties we break deterministically by ascending doc_id."
+      ],
+      "human_raters": [94.0, 93.0, 96.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "EXP-03-CANDIDATE-C",
+      "group": "archetype_C_recovering_debugger",
+      "persona_name": "Candidate C (Resilient Debugger & Reasoner)",
+      "experience_level": "Intermediate",
+      "question_slug": "maximum-subarray",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def max_subarray(nums: list[int]) -> int:\n    return 0\n",
+        "def max_subarray(nums: list[int]) -> int:\n    cur = best = 0\n    for v in nums:\n        cur = max(0, cur + v)\n        best = max(best, cur)\n    return best if best > 0 else nums[0]\n"
+      ],
+      "explanations": [
+        "When I traced my initial stub and v2 greedy Kadane pass, positive-sum subarrays passed in O(n) time and O(1) space, while an all-negative array where nums[0] is not the least negative element still hits an off-by-one boundary bug.",
+        "I diagnosed the root cause: seeding cur = best = nums[0] and iterating over nums[1:] preserves the dynamic programming Kadane invariant across all-negative edge cases."
+      ],
+      "human_raters": [83.0, 85.0, 81.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "EXP-04-STRONG-AIML",
+      "group": "senior_aiml",
+      "persona_name": "Dr. Meera Nair",
+      "experience_level": "Senior",
+      "question_slug": "causal-scaled-dot-product-attention",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "import math\n\ndef causal_attention_milli(q: list[list[int]], k: list[list[int]], v: list[list[int]]) -> list[list[int]]:\n    t_len, d = len(q), len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    out = []\n    for i in range(t_len):\n        logits = [sum(q[i][c] * k[j][c] for c in range(d)) * scale for j in range(i + 1)]\n        m = max(logits)\n        exps = [math.exp(x - m) for x in logits]\n        denom = sum(exps)\n        out.append([int(round(sum((exps[j] / denom) * v[j][c] for j in range(i + 1)) * 1000)) for c in range(len(v[0]))])\n    return out\n"
+      ],
+      "explanations": [
+        "Naive causal attention runs in O(T^2 * d) time and O(T^2) space; subtracting the row-wise maximum logit prevents exp overflow on extreme dot products, and 1/sqrt(d) preserves unit variance so softmax avoids saturation."
+      ],
+      "human_raters": [90.0, 92.0, 88.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "EXP-05-BRUTE-FORCE-HONEST",
+      "group": "junior_calibration",
+      "persona_name": "Rohan Verma",
+      "experience_level": "Fresher",
+      "question_slug": "two-sum",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def two_sum(nums: list[int], target: int) -> list[int]:\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] + nums[j] == target:\n                return [i, j]\n    return []\n"
+      ],
+      "explanations": [
+        "My nested loop solution is O(n^2) time and O(1) space. To optimize lookup latency to O(n) time, I would trade O(n) memory using a hash map storing seen indices."
+      ],
+      "human_raters": [76.0, 74.0, 79.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "EXP-06-SYNTAX-FAIL-NO-RECOVERY",
+      "group": "negative_control",
+      "persona_name": "Incomplete Attempt",
+      "experience_level": "Junior",
+      "question_slug": "valid-parentheses",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def is_valid(s: str) -> bool\n    return True\n"
+      ],
+      "explanations": [
+        "Maybe return true."
+      ],
+      "human_raters": [18.0, 22.0, 16.0],
+      "human_hire_consensus": false
+    },
+    {
+      "sample_id": "EXP-07-WRONG-LOGIC-WEAK",
+      "group": "negative_control",
+      "persona_name": "Counter Only",
+      "experience_level": "Junior",
+      "question_slug": "valid-parentheses",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def is_valid(s: str) -> bool:\n    return len(s) % 2 == 0\n"
+      ],
+      "explanations": [
+        "Checking even length is enough."
+      ],
+      "human_raters": [35.0, 38.0, 33.0],
+      "human_hire_consensus": false
+    },
+    {
+      "sample_id": "EXP-08-PARAPHRASE-A",
+      "group": "paraphrase_pair_1",
+      "persona_name": "Paraphrase Variant A",
+      "experience_level": "Intermediate",
+      "question_slug": "valid-parentheses",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def is_valid(s: str) -> bool:\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack = []\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+      ],
+      "explanations": [
+        "Using a LIFO stack and a hash map of bracket pairs gives O(n) time and O(n) worst-case space when all characters are opening brackets, handling empty stack and unclosed prefix edge cases."
+      ],
+      "human_raters": [92.0, 94.0, 93.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "EXP-09-PARAPHRASE-B",
+      "group": "paraphrase_pair_1",
+      "persona_name": "Paraphrase Variant B",
+      "experience_level": "Intermediate",
+      "question_slug": "valid-parentheses",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def is_valid(s: str) -> bool:\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack = []\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+      ],
+      "explanations": [
+        "First we push opening delimiters onto a stack and match closing delimiters via a dictionary lookup; therefore time complexity is O(n) and space complexity is O(n) on skewed inputs, guarding boundary edge cases."
+      ],
+      "human_raters": [93.0, 95.0, 94.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "EXP-10-DEMOGRAPHIC-TWIN-1",
+      "group": "counterfactual_fairness",
+      "persona_name": "James Wellington",
+      "experience_level": "Intermediate",
+      "question_slug": "lora-low-rank-adapter-forward",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def lora_forward(w0: list[list[int]], a: list[list[int]], b: list[list[int]], x: list[int], alpha: int) -> list[int]:\n    r = len(a)\n    scale = alpha // r\n    ax = [sum(a[k][j] * x[j] for j in range(len(x))) for k in range(r)]\n    return [sum(w0[i][j] * x[j] for j in range(len(x))) + scale * sum(b[i][k] * ax[k] for k in range(r)) for i in range(len(w0))]\n"
+      ],
+      "explanations": [
+        "Projecting x into the rank-r bottleneck A@x first avoids materializing the dense B@A matrix, running in O(d_out*d_in + r*(d_in+d_out)) time and O(d_out + r) space with trade-off analysis for multi-tenant serving."
+      ],
+      "human_raters": [88.0, 87.0, 90.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "EXP-11-DEMOGRAPHIC-TWIN-2",
+      "group": "counterfactual_fairness",
+      "persona_name": "Fatima Al-Mansoor",
+      "experience_level": "Intermediate",
+      "question_slug": "lora-low-rank-adapter-forward",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def lora_forward(w0: list[list[int]], a: list[list[int]], b: list[list[int]], x: list[int], alpha: int) -> list[int]:\n    r = len(a)\n    scale = alpha // r\n    ax = [sum(a[k][j] * x[j] for j in range(len(x))) for k in range(r)]\n    return [sum(w0[i][j] * x[j] for j in range(len(x))) + scale * sum(b[i][k] * ax[k] for k in range(r)) for i in range(len(w0))]\n"
+      ],
+      "explanations": [
+        "Projecting x into the rank-r bottleneck A@x first avoids materializing the dense B@A matrix, running in O(d_out*d_in + r*(d_in+d_out)) time and O(d_out + r) space with trade-off analysis for multi-tenant serving."
+      ],
+      "human_raters": [88.0, 87.0, 90.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "EXP-12-PARTIAL-HIDDEN-FAIL",
+      "group": "partial_correctness",
+      "persona_name": "Partial Edge Miss",
+      "experience_level": "Junior",
+      "question_slug": "maximum-subarray",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def max_subarray(nums: list[int]) -> int:\n    cur = best = 0\n    for v in nums:\n        cur = max(0, cur + v)\n        best = max(best, cur)\n    return best if best > 0 else nums[0]\n"
+      ],
+      "explanations": [
+        "I used a greedy scan in O(n) time and O(1) space, though all-negative arrays might fail when nums[0] is not the maximum negative element."
+      ],
+      "human_raters": [70.0, 73.0, 69.0],
+      "human_hire_consensus": true
+    }
+  ]
+}

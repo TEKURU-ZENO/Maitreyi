@@ -26,6 +26,7 @@ from app.modules.auth.schemas import (
     RegisterRequest,
     SessionInfoResponse,
     UserSummary,
+    WebSocketTicketResponse,
 )
 from app.modules.candidates.models import CandidatePreference, CandidateProfile
 
@@ -440,3 +441,45 @@ def confirm_password_reset(db: Session, payload: PasswordResetConfirmPayload) ->
     record_audit_log(db, action="auth.password_reset_completed", resource_type="user", actor_user_id=user.id, resource_id=user.id)
     db.commit()
     return ActionTokenDispatchResponse(status="completed", message="Password updated and prior sessions revoked.")
+
+
+def issue_websocket_ticket(db: Session, user: User, interview_id: str) -> WebSocketTicketResponse:
+    """Issues a short-lived (60s), single-use, interview-scoped opaque ticket so JWTs never appear in WS URLs."""
+    settings = get_settings()
+    ttl_sec = max(15, settings.ws_ticket_expire_seconds)
+    raw = secrets.token_urlsafe(32)
+    db.add(
+        AuthActionToken(
+            user_id=user.id,
+            purpose=f"ws_ticket:{interview_id}",
+            token_hash=_sha256(raw),
+            expires_at=utc_now() + timedelta(seconds=ttl_sec),
+        )
+    )
+    db.commit()
+    return WebSocketTicketResponse(
+        ticket=raw,
+        interview_id=interview_id,
+        expires_in_seconds=ttl_sec,
+    )
+
+
+def consume_websocket_ticket(db: Session, raw_ticket: str, interview_id: str) -> User:
+    row = db.scalar(
+        select(AuthActionToken).where(
+            AuthActionToken.token_hash == _sha256(raw_ticket),
+            AuthActionToken.purpose == f"ws_ticket:{interview_id}",
+        )
+    )
+    now = utc_now()
+    if row is None or row.consumed_at is not None or _as_utc(row.expires_at) < now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid, expired, or already-consumed WebSocket ticket.",
+        )
+    row.consumed_at = now
+    db.commit()
+    user = db.scalar(select(User).where(User.id == row.user_id))
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User inactive.")
+    return user

@@ -1,0 +1,106 @@
+{
+  "question_id": "AIML-005",
+  "slug": "hybrid-rag-reciprocal-rank-fusion",
+  "title": "Hybrid RAG Reciprocal Rank Fusion (RRF)",
+  "topic": "LLM Retrieval & RAG",
+  "difficulty": "Medium",
+  "interview_types": ["AI/ML", "Backend", "Data Engineering"],
+  "version": "1.0",
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["RAG & Search", "Hash Maps", "Sorting", "AI/ML Engineering"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "reciprocal_rank_fusion",
+  "parameter_order": ["ranked_lists", "k_const", "top_n"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(M log U)",
+    "space": "O(U)"
+  },
+  "description_markdown": "In production **Hybrid RAG** pipelines (combining dense vector similarity and lexical BM25 retrieval), **Reciprocal Rank Fusion (RRF)** merges multiple ranked document ID lists without requiring calibrated score normalization:\n\n`RRF_score(doc) = sum_{list L containing doc} 1 / (k_const + rank_1_based(doc, L))`\n\nGiven `ranked_lists` (each a list of unique integer `doc_id`s ordered best-first, 1-indexed rank `1, 2, ...`), smoothing constant `k_const > 0`, and `top_n`, return the top `top_n` document IDs ordered by **descending RRF score**, breaking ties by **smaller `doc_id`**.",
+  "constraints": [
+    "1 <= len(ranked_lists) <= 10",
+    "0 <= len(ranked_lists[i]) <= 10^4",
+    "1 <= k_const <= 100",
+    "1 <= top_n <= 1000"
+  ],
+  "starter_code": {
+    "python": "def reciprocal_rank_fusion(ranked_lists: list[list[int]], k_const: int, top_n: int) -> list[int]:\n    \"\"\"Return top_n doc IDs by descending RRF score (tie-break: smaller doc_id).\"\"\"\n    pass\n",
+    "javascript": "function reciprocal_rank_fusion(ranked_lists, k_const, top_n) {\n  // Write your solution here\n}\n",
+    "java": "class Solution {\n    public int[] reciprocal_rank_fusion(int[][] ranked_lists, int k_const, int top_n) {\n        return new int[]{};\n    }\n}\n",
+    "cpp": "#include <vector>\nusing namespace std;\nvector<int> reciprocal_rank_fusion(vector<vector<int>>& ranked_lists, int k_const, int top_n) {\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "ranked_lists": [[10, 20, 30], [20, 10, 40]], "k_const": 60, "top_n": 3 },
+      "expected_output": [10, 20, 30],
+      "explanation": "Docs 10 and 20 tie with 1/61 + 1/62 (tie broken by 10 < 20); doc 30 (1/63) beats doc 40 (1/63) by 30 < 40."
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "ranked_lists": [[1, 2, 3], [3, 2, 4], [2, 5]], "k_const": 10, "top_n": 2 },
+      "expected_output": [2, 3],
+      "explanation": "Doc 2 appears near top of all 3 retrievers (1/12 + 1/12 + 1/11)."
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "ranked_lists": [[100], []], "k_const": 60, "top_n": 5 },
+      "expected_output": [100],
+      "explanation": "Fewer unique documents than top_n returns all available documents."
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "ranked_lists": [[], []], "k_const": 60, "top_n": 3 },
+      "expected_output": [],
+      "explanation": "All empty retriever results return empty list."
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "ranked_lists": [[9, 8], [7, 6]], "k_const": 1, "top_n": 4 },
+      "expected_output": [7, 9, 6, 8],
+      "explanation": "Rank-1 docs (7 and 9 tie at 1/2 -> 7, 9); Rank-2 docs (6 and 8 tie at 1/3 -> 6, 8)."
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "ranked_lists": [[5, 1, 2], [1, 2, 9]], "k_const": 2, "top_n": 2 },
+      "expected_output": [1, 2],
+      "explanation": "Doc 1: 1/4+1/3=7/12; Doc 2: 1/5+1/4=9/20; Doc 5: 1/3=1/3 => [1, 2]."
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(M log U)",
+      "space_complexity": "O(U)",
+      "source_code": "from fractions import Fraction\n\ndef reciprocal_rank_fusion(ranked_lists: list[list[int]], k_const: int, top_n: int) -> list[int]:\n    scores: dict[int, Fraction] = {}\n    for rlist in ranked_lists:\n        for idx, doc_id in enumerate(rlist, start=1):\n            scores[doc_id] = scores.get(doc_id, Fraction(0, 1)) + Fraction(1, k_const + idx)\n    ordered = sorted(scores.keys(), key=lambda d: (-scores[d], d))\n    return ordered[:top_n]\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(M log U)",
+      "space_complexity": "O(U)",
+      "source_code": "function reciprocal_rank_fusion(ranked_lists, k_const, top_n) {\n  const scores = new Map();\n  for (const rlist of ranked_lists) {\n    for (let i = 0; i < rlist.length; i++) {\n      const d = rlist[i];\n      scores.set(d, (scores.get(d) || 0) + 1 / (k_const + i + 1));\n    }\n  }\n  return [...scores.entries()]\n    .sort((a, b) => (Math.abs(b[1] - a[1]) > 1e-12 ? b[1] - a[1] : a[0] - b[0]))\n    .slice(0, top_n)\n    .map((e) => e[0]);\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_rrf_k_hyperparameter",
+      "trigger": "post_submission",
+      "question": "Why does standard RRF set k=60 rather than k=0, and when would you follow RRF with a cross-encoder reranker instead of feeding RRF top-K directly into the LLM prompt?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.32,
+    "problem_solving": 0.22,
+    "algorithmic_efficiency": 0.16,
+    "technical_understanding": 0.18,
+    "code_quality": 0.07,
+    "communication": 0.05
+  }
+}

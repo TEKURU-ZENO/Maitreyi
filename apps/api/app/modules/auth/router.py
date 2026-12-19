@@ -15,11 +15,14 @@ from app.modules.auth.schemas import (
     RegisterRequest,
     SessionInfoResponse,
     UserSummary,
+    WebSocketTicketRequest,
+    WebSocketTicketResponse,
 )
 from app.modules.auth.service import (
     build_user_summary,
     confirm_email_verification,
     confirm_password_reset,
+    issue_websocket_ticket,
     list_user_sessions,
     login_candidate,
     register_candidate,
@@ -133,3 +136,12 @@ def reset_password(
 @router.get("/me", response_model=UserSummary)
 def me(current_user: User = Depends(get_current_user)) -> UserSummary:
     return build_user_summary(current_user)
+
+
+@router.post("/ws-ticket", response_model=WebSocketTicketResponse, status_code=status.HTTP_201_CREATED)
+def create_ws_ticket(
+    payload: WebSocketTicketRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WebSocketTicketResponse:
+    return issue_websocket_ticket(db, current_user, payload.interview_id)

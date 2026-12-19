@@ -10,6 +10,7 @@ import type {
   InterviewResponse,
   InterviewType,
   JobRole,
+  LLMRuntimeStatus,
   QuestionDetail,
   QuestionSummary,
   ReportResponse,
@@ -23,10 +24,9 @@ import type {
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
 
-export function getWebSocketUrl(interviewId: string, afterSequence = 0): string {
-  const token = getStoredToken() || "";
+export function buildCleanWebSocketUrl(interviewId: string, afterSequence = 0): string {
   const wsRoot = API_BASE.replace(/^http/, "ws").replace(/\/api\/v1\/?$/, "");
-  return `${wsRoot}/ws/interviews/${interviewId}?token=${encodeURIComponent(token)}&after_sequence=${afterSequence}`;
+  return `${wsRoot}/ws/interviews/${interviewId}?after_sequence=${afterSequence}`;
 }
 
 export class ApiError extends Error {
@@ -101,6 +101,171 @@ export const api = {
     },
     me() {
       return apiFetch<UserSummary>("/auth/me");
+    },
+    createWsTicket(interviewId: string) {
+      return apiFetch<{ ticket: string; interview_id: string; expires_in_seconds: number }>(
+        "/auth/ws-ticket",
+        {
+          method: "POST",
+          body: JSON.stringify({ interview_id: interviewId }),
+        },
+      );
+    },
+  },
+  demo: {
+    bootstrap() {
+      return apiFetch<{
+        access_token: string;
+        token_type: string;
+        user: UserSummary;
+        llm_runtime: LLMRuntimeStatus;
+        showcase_sessions: Record<string, string>;
+        jd_plan_id: string;
+        repo_workspace_session_id: string;
+      }>("/demo/bootstrap", { method: "POST" });
+    },
+    reset() {
+      return apiFetch<{
+        access_token: string;
+        token_type: string;
+        user: UserSummary;
+        llm_runtime: LLMRuntimeStatus;
+        showcase_sessions: Record<string, string>;
+        jd_plan_id: string;
+        repo_workspace_session_id: string;
+      }>("/demo/reset", { method: "POST" });
+    },
+  },
+  observability: {
+    llmStatus(refresh = false) {
+      return apiFetch<LLMRuntimeStatus>(`/observability/llm-status?refresh=${refresh}`);
+    },
+    runResearchValidation() {
+      return apiFetch<Record<string, unknown>>("/observability/research-validation", {
+        method: "POST",
+      });
+    },
+  },
+  jd: {
+    analyze(data: { title: string; raw_jd_text: string }) {
+      return apiFetch<Record<string, unknown>>("/jd/analyze", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
+    listPlans() {
+      return apiFetch<Array<Record<string, unknown>>>("/jd/plans");
+    },
+    updatePlan(planId: string, data: Record<string, unknown>) {
+      return apiFetch<Record<string, unknown>>(`/jd/plans/${planId}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      });
+    },
+    publishOrLaunch(planId: string, organizationId?: string) {
+      const qs = organizationId ? `?organization_id=${encodeURIComponent(organizationId)}` : "";
+      return apiFetch<{ plan: Record<string, unknown>; launched_interview_id?: string; published_assessment_id?: string }>(
+        `/jd/plans/${planId}/publish${qs}`,
+        { method: "POST" },
+      );
+    },
+  },
+  repoWorkspaces: {
+    templates() {
+      return apiFetch<Array<{ slug: string; title: string; track: string; difficulty: string; summary: string; file_count: number }>>(
+        "/repo-workspaces/templates",
+      );
+    },
+    create(templateSlug: string) {
+      return apiFetch<Record<string, unknown>>("/repo-workspaces", {
+        method: "POST",
+        body: JSON.stringify({ template_slug: templateSlug }),
+      });
+    },
+    list() {
+      return apiFetch<Array<Record<string, unknown>>>("/repo-workspaces");
+    },
+    get(sessionId: string) {
+      return apiFetch<Record<string, unknown>>(`/repo-workspaces/${sessionId}`);
+    },
+    readFile(sessionId: string, path: string) {
+      return apiFetch<{ path: string; content: string }>(
+        `/repo-workspaces/${sessionId}/file?path=${encodeURIComponent(path)}`,
+      );
+    },
+    saveFile(sessionId: string, path: string, content: string) {
+      return apiFetch<Record<string, unknown>>(`/repo-workspaces/${sessionId}/file`, {
+        method: "PUT",
+        body: JSON.stringify({ path, content }),
+      });
+    },
+    gitStatus(sessionId: string) {
+      return apiFetch<{
+        head_commit: string;
+        status_short: string;
+        unified_diff: string;
+        commits: string[];
+        provenance_summary: Record<string, number>;
+      }>(`/repo-workspaces/${sessionId}/git`);
+    },
+    commit(sessionId: string, message: string) {
+      return apiFetch<Record<string, unknown>>(`/repo-workspaces/${sessionId}/commit`, {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      });
+    },
+    runTests(sessionId: string) {
+      return apiFetch<{ verdict: string; passed: number; failed: number; output: string }>(
+        `/repo-workspaces/${sessionId}/run-tests`,
+        { method: "POST" },
+      );
+    },
+    proposeAgentPatch(sessionId: string, targetFile: string, prompt: string) {
+      return apiFetch<{
+        id: string;
+        target_file: string;
+        plan_markdown: string;
+        unified_diff: string;
+        decision: string;
+      }>(`/repo-workspaces/${sessionId}/agent/propose`, {
+        method: "POST",
+        body: JSON.stringify({ target_file: targetFile, prompt }),
+      });
+    },
+    decideAgentPatch(sessionId: string, actionId: string, action: "ACCEPT" | "REJECT" | "ROLLBACK") {
+      return apiFetch<{
+        action_id: string;
+        decision: string;
+        active_content: string;
+        provenance_summary: Record<string, number>;
+      }>(`/repo-workspaces/${sessionId}/agent/actions/${actionId}/decide`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+    },
+  },
+  integrity: {
+    postSignal(
+      interviewId: string,
+      data: {
+        signal_type:
+          | "tab_hidden"
+          | "window_blur"
+          | "large_paste"
+          | "rapid_code_jump"
+          | "network_reconnect"
+          | "voice_turn_recorded";
+        question_id?: string;
+        details?: Record<string, unknown>;
+      },
+    ) {
+      return apiFetch<Record<string, unknown>>(`/integrity/${interviewId}/events`, {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
+    getSummary(interviewId: string) {
+      return apiFetch<Record<string, unknown>>(`/integrity/${interviewId}/summary`);
     },
   },
   candidates: {

@@ -221,6 +221,8 @@ def _cpp_type(val: Any) -> str:
     if isinstance(val, str):
         return "string"
     if isinstance(val, list):
+        if val and isinstance(val[0], list):
+            return "vector<vector<int>>"
         return "vector<int>"
     return "auto"
 
@@ -287,6 +289,9 @@ def _java_literal(val: Any) -> str:
     if isinstance(val, str):
         return json.dumps(val)
     if isinstance(val, list):
+        if val and isinstance(val[0], list):
+            inner_2d = ", ".join(_java_literal(x) for x in val)
+            return f"new int[][]{{{inner_2d}}}"
         inner = ", ".join(_java_literal(x) for x in val)
         return f"new int[]{{{inner}}}"
     raise ValueError(f"Unsupported Java literal value: {val!r}")
@@ -300,6 +305,8 @@ def _java_type(val: Any) -> str:
     if isinstance(val, str):
         return "String"
     if isinstance(val, list):
+        if val and isinstance(val[0], list):
+            return "int[][]"
         return "int[]"
     return "Object"
 

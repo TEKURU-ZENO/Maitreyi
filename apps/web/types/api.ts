@@ -266,6 +266,7 @@ export interface ReportPayload {
     time_management_score: number;
     confidence: number;
     assisted_ratio: number;
+    candidate_archetype?: string;
     is_overridden: boolean;
     job_role: string;
     experience_level: string;
@@ -274,8 +275,20 @@ export interface ReportPayload {
     programming_language: string;
   };
   dimension_scores: Record<string, number>;
+  intelligence_dimensions?: Record<string, number>;
   rubric_weights: Record<string, number>;
   skill_breakdown: Record<string, number>;
+  integrity_summary?: {
+    policy_disclosure: string;
+    signal_counts: Record<string, number>;
+    total_signals: number;
+    submission_versions_count: number;
+    provenance_breakdown: {
+      independent_submissions: number;
+      ai_assisted_submissions: number;
+    };
+    reviewer_context_notes: string[];
+  };
   question_breakdown: Array<{
     question_id: string;
     code: string;
@@ -351,4 +364,16 @@ export interface CandidateIntelligenceResponse {
     reason: string;
     priority: number;
   }>;
+}
+
+export interface LLMRuntimeStatus {
+  tier: "cloud" | "local_llm" | "heuristic";
+  provider: string;
+  active_model: string;
+  secondary_model: string | null;
+  base_url: string;
+  is_live_neural_llm: boolean;
+  is_fallback: boolean;
+  status_label: string;
+  available_local_models: string[];
 }

@@ -152,9 +152,16 @@ export default function InterviewScorecardPage() {
               <section className="rounded-2xl border border-borderSubtle bg-panel p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-6">
                   <div>
-                    <div className="inline-flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      SHA-256 Verified Report ({report.integrity_sha256.slice(0, 10)})
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center gap-1.5 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded-full">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        SHA-256 Verified Report ({report.integrity_sha256.slice(0, 10)})
+                      </div>
+                      {report.payload.summary.candidate_archetype && (
+                        <span className="text-xs px-2.5 py-0.5 rounded-full border border-indigo-500/40 bg-indigo-500/15 text-indigo-300 font-mono font-semibold">
+                          Archetype: {report.payload.summary.candidate_archetype}
+                        </span>
+                      )}
                     </div>
                     <h1 className="mt-2 text-2xl font-bold text-white">
                       {report.payload.summary.job_role} ·{" "}
@@ -232,6 +239,73 @@ export default function InterviewScorecardPage() {
                   {report.payload.missing_evidence.map((m) => (
                     <div key={m} className="text-amber-200/80">
                       • <strong>Missing Evidence:</strong> {m}
+                    </div>
+                  ))}
+                </section>
+              )}
+
+              {/* 6 MAITREYI Intelligence Dimensions */}
+              {report.payload.intelligence_dimensions &&
+                Object.keys(report.payload.intelligence_dimensions).length > 0 && (
+                  <section className="rounded-2xl border border-indigo-500/30 bg-panel p-6 space-y-4">
+                    <div>
+                      <h2 className="text-base font-semibold text-white">
+                        6 MAITREYI Engineering Intelligence Dimensions
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Separates raw code execution from reasoning, debugging recovery, AI fluency, and architectural defense.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
+                      {Object.entries(report.payload.intelligence_dimensions).map(
+                        ([dimKey, val]) => (
+                          <div
+                            key={dimKey}
+                            className="rounded-xl border border-borderSubtle bg-surface/80 p-3.5 space-y-1.5"
+                          >
+                            <div className="text-xs text-slate-300 capitalize font-medium">
+                              {dimKey.replace(/_/g, " ")}
+                            </div>
+                            <div className="text-xl font-bold text-cyan-300 font-mono">
+                              {val}
+                              <span className="text-xs text-slate-500">/100</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-obsidian overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400"
+                                style={{ width: `${Math.min(100, Math.max(0, val))}%` }}
+                              />
+                            </div>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  </section>
+                )}
+
+              {/* Privacy-Conscious Integrity & Work-Pattern Context */}
+              {report.payload.integrity_summary && (
+                <section className="rounded-2xl border border-borderSubtle bg-panel p-6 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-semibold text-white">
+                      Work-Pattern, Provenance &amp; Session Integrity Context
+                    </h2>
+                    <span className="text-[11px] text-slate-400 font-mono">
+                      Independent runs:{" "}
+                      {report.payload.integrity_summary.provenance_breakdown.independent_submissions}{" "}
+                      · AI-assisted runs:{" "}
+                      {report.payload.integrity_summary.provenance_breakdown.ai_assisted_submissions}
+                    </span>
+                  </div>
+                  <p className="text-slate-400">
+                    {report.payload.integrity_summary.policy_disclosure}
+                  </p>
+                  {report.payload.integrity_summary.reviewer_context_notes.map((note) => (
+                    <div
+                      key={note}
+                      className="rounded-lg border border-borderSubtle bg-surface/70 px-3 py-2 text-slate-200"
+                    >
+                      • {note}
                     </div>
                   ))}
                 </section>

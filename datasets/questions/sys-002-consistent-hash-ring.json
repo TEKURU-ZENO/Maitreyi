@@ -1,0 +1,105 @@
+{
+  "question_id": "SYS-002",
+  "slug": "consistent-hashing-ring-router",
+  "title": "Consistent Hashing Virtual-Node Ring Router",
+  "topic": "Distributed Systems",
+  "difficulty": "Medium",
+  "interview_types": ["System Design", "Backend", "Cloud & DevOps"],
+  "version": "1.0",
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["Consistent Hashing", "Binary Search", "Distributed Systems"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "route_keys_on_ring",
+  "parameter_order": ["ring_size", "node_tokens", "key_hashes"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O((V + K) log V)",
+    "space": "O(V)"
+  },
+  "description_markdown": "Given a circular hash ring `[0, ring_size - 1]`, virtual-node placements `node_tokens` as `[token_position, node_id]`, and `key_hashes` (each in `[0, ring_size - 1]`), route each key clockwise to the first virtual node with `token_position >= key_hash` (wrapping around to the smallest `token_position` on the ring if `key_hash` exceeds all tokens). If two virtual nodes share the same `token_position`, pick the smaller `node_id`.",
+  "constraints": [
+    "1 <= ring_size <= 10^9",
+    "1 <= len(node_tokens) <= 10^5",
+    "1 <= len(key_hashes) <= 10^5"
+  ],
+  "starter_code": {
+    "python": "def route_keys_on_ring(ring_size: int, node_tokens: list[list[int]], key_hashes: list[int]) -> list[int]:\n    \"\"\"Return assigned node_id for each key_hash on the circular consistent hash ring.\"\"\"\n    pass\n",
+    "javascript": "function route_keys_on_ring(ring_size, node_tokens, key_hashes) {\n  // Write your solution here\n}\n",
+    "java": "class Solution {\n    public int[] route_keys_on_ring(int ring_size, int[][] node_tokens, int[] key_hashes) {\n        return new int[]{};\n    }\n}\n",
+    "cpp": "#include <vector>\nusing namespace std;\nvector<int> route_keys_on_ring(int ring_size, vector<vector<int>>& node_tokens, vector<int>& key_hashes) {\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "ring_size": 100, "node_tokens": [[20, 1], [60, 2], [90, 1]], "key_hashes": [15, 20, 55, 95] },
+      "expected_output": [1, 1, 2, 1],
+      "explanation": "95 wraps clockwise around 100 to token 20 (node 1)."
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "ring_size": 50, "node_tokens": [[10, 3], [10, 1]], "key_hashes": [5, 10, 25] },
+      "expected_output": [1, 1, 1],
+      "explanation": "Duplicate token position 10 resolves deterministically to smaller node_id=1."
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "ring_size": 1000, "node_tokens": [[500, 7]], "key_hashes": [0, 500, 999] },
+      "expected_output": [7, 7, 7],
+      "explanation": "Single node owns entire ring."
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "ring_size": 100, "node_tokens": [[80, 4], [10, 2], [40, 9]], "key_hashes": [80, 81, 0, 39] },
+      "expected_output": [4, 2, 2, 9],
+      "explanation": "Unsorted input tokens sorted before binary search; 81 wraps to 10 (node 2)."
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "ring_size": 16, "node_tokens": [[0, 5], [15, 8]], "key_hashes": [0, 1, 15] },
+      "expected_output": [5, 8, 8],
+      "explanation": "Exact boundary tokens 0 and ring_size-1."
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "ring_size": 360, "node_tokens": [[120, 2], [240, 3], [0, 1]], "key_hashes": [359, 120, 121] },
+      "expected_output": [1, 2, 3],
+      "explanation": "359 wraps to token 0 (node 1)."
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O((V + K) log V)",
+      "space_complexity": "O(V)",
+      "source_code": "import bisect\n\ndef route_keys_on_ring(ring_size: int, node_tokens: list[list[int]], key_hashes: list[int]) -> list[int]:\n    _ = ring_size\n    dedup: dict[int, int] = {}\n    for pos, nid in node_tokens:\n        if pos not in dedup or nid < dedup[pos]:\n            dedup[pos] = nid\n    positions = sorted(dedup.keys())\n    nodes = [dedup[p] for p in positions]\n    out: list[int] = []\n    for h in key_hashes:\n        idx = bisect.bisect_left(positions, h)\n        if idx == len(positions):\n            idx = 0\n        out.append(nodes[idx])\n    return out\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O((V + K) log V)",
+      "space_complexity": "O(V)",
+      "source_code": "function route_keys_on_ring(ring_size, node_tokens, key_hashes) {\n  const dedup = new Map();\n  for (const [pos, nid] of node_tokens) {\n    if (!dedup.has(pos) || nid < dedup.get(pos)) dedup.set(pos, nid);\n  }\n  const positions = [...dedup.keys()].sort((a, b) => a - b);\n  const nodes = positions.map((p) => dedup.get(p));\n  return key_hashes.map((h) => {\n    let lo = 0, hi = positions.length;\n    while (lo < hi) {\n      const mid = (lo + hi) >> 1;\n      if (positions[mid] < h) lo = mid + 1; else hi = mid;\n    }\n    return nodes[lo === positions.length ? 0 : lo];\n  });\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_vnodes_variance",
+      "trigger": "post_submission",
+      "question": "Why does placing only 1 token per physical server cause severe load imbalance, and how does consistent hashing with bounded loads prevent hot-key cascading failures?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.32,
+    "problem_solving": 0.22,
+    "algorithmic_efficiency": 0.16,
+    "technical_understanding": 0.18,
+    "code_quality": 0.07,
+    "communication": 0.05
+  }
+}

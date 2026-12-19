@@ -1,0 +1,110 @@
+{
+  "question_id": "AIML-003",
+  "slug": "lora-low-rank-adapter-forward",
+  "title": "LoRA Low-Rank Adapter Forward Pass",
+  "topic": "Applied Machine Learning",
+  "difficulty": "Medium",
+  "interview_types": ["AI/ML", "Technical"],
+  "version": "1.0",
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["LoRA & PEFT", "Matrix Factorization", "AI/ML Engineering"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "lora_forward",
+  "parameter_order": ["w0", "a", "b", "x", "alpha"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(d_out * d_in + r * (d_in + d_out))",
+    "space": "O(d_out + r)"
+  },
+  "description_markdown": "In Low-Rank Adaptation (**LoRA**), a frozen pretrained weight matrix `W0` (`d_out x d_in`) is adapted via low-rank matrices `A` (`r x d_in`) and `B` (`d_out x r`) with integer scaling numerator `alpha`:\n\n`y = W0 @ x + (alpha // r) * (B @ (A @ x))`\n\nCompute `y` without materializing the dense `d_out x d_in` product `B @ A` (instead projecting `x` through `A` into rank `r` first!). Assume `alpha` is divisible by rank `r = len(a)`.",
+  "constraints": [
+    "1 <= d_out, d_in <= 256",
+    "1 <= r <= 16",
+    "alpha % r == 0"
+  ],
+  "starter_code": {
+    "python": "def lora_forward(w0: list[list[int]], a: list[list[int]], b: list[list[int]], x: list[int], alpha: int) -> list[int]:\n    \"\"\"Compute W0 @ x + (alpha // r) * B @ (A @ x) via rank-r bottleneck.\"\"\"\n    pass\n",
+    "javascript": "function lora_forward(w0, a, b, x, alpha) {\n  // Write your solution here\n}\n",
+    "java": "class Solution {\n    public int[] lora_forward(int[][] w0, int[][] a, int[][] b, int[] x, int alpha) {\n        return new int[]{};\n    }\n}\n",
+    "cpp": "#include <vector>\nusing namespace std;\nvector<int> lora_forward(vector<vector<int>>& w0, vector<vector<int>>& a, vector<vector<int>>& b, vector<int>& x, int alpha) {\n    return {};\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "w0": [[1, 2], [3, 4]], "a": [[1, 1]], "b": [[2], [3]], "x": [2, 1], "alpha": 2 },
+      "expected_output": [16, 28],
+      "explanation": "W0@x=[4,10], A@x=[3], B@(A@x)=[6,9], scale=2/1=2 => [4+12, 10+18]=[16,28]"
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "w0": [[2, 0], [0, 2]], "a": [[1, 2], [0, 1]], "b": [[0, 0], [0, 0]], "x": [5, 7], "alpha": 4 },
+      "expected_output": [10, 14],
+      "explanation": "At LoRA initialization B=0, output matches frozen pretrained model W0@x exactly."
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "w0": [[0, 0, 0]], "a": [[1, 0, -1], [0, 2, 0]], "b": [[3, 1]], "x": [4, 5, 1], "alpha": 4 },
+      "expected_output": [38],
+      "explanation": "A@x=[3, 10], B@(A@x)=[19], scale=4//2=2 => [38]"
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "w0": [[-1, 3], [2, -2]], "a": [[2, -1]], "b": [[-1], [4]], "x": [-3, -2], "alpha": 3 },
+      "expected_output": [9, -50],
+      "explanation": "Negative activations and negative adapter weights."
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "w0": [[1, 1], [1, 1]], "a": [[1, 0], [0, 1]], "b": [[1, 0], [0, 1]], "x": [6, 9], "alpha": 2 },
+      "expected_output": [21, 24],
+      "explanation": "Identity rank-2 adapter with alpha=2 (scale=1)."
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "w0": [[5]], "a": [[2]], "b": [[3]], "x": [0], "alpha": 1 },
+      "expected_output": [0],
+      "explanation": "Zero input vector maps to zero."
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(d_out * d_in + r * (d_in + d_out))",
+      "space_complexity": "O(d_out + r)",
+      "source_code": "def lora_forward(w0: list[list[int]], a: list[list[int]], b: list[list[int]], x: list[int], alpha: int) -> list[int]:\n    r = len(a)\n    scale = alpha // r\n    ax = [sum(a[k][j] * x[j] for j in range(len(x))) for k in range(r)]\n    out: list[int] = []\n    for i in range(len(w0)):\n        base = sum(w0[i][j] * x[j] for j in range(len(x)))\n        delta = sum(b[i][k] * ax[k] for k in range(r))\n        out.append(base + scale * delta)\n    return out\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(d_out * d_in)",
+      "space_complexity": "O(d_out + r)",
+      "source_code": "function lora_forward(w0, a, b, x, alpha) {\n  const r = a.length, scale = Math.trunc(alpha / r);\n  const ax = a.map((row) => row.reduce((acc, v, j) => acc + v * x[j], 0));\n  return w0.map((row, i) => {\n    const base = row.reduce((acc, v, j) => acc + v * x[j], 0);\n    const delta = b[i].reduce((acc, v, k) => acc + v * ax[k], 0);\n    return base + scale * delta;\n  });\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_lora_initialization",
+      "trigger": "post_submission",
+      "question": "Why does LoRA initialize B to zeros and A with Gaussian noise rather than initializing both A and B to zeros? What happens to gradients at step 0 if both are zero?"
+    },
+    {
+      "intent": "probe_serving_merge",
+      "trigger": "post_submission",
+      "question": "When serving a single fine-tuned tenant vs 500 multi-tenant LoRA adapters concurrently on one GPU, when should you merge B@A into W0 offline versus computing B(Ax) dynamically per request?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.30,
+    "problem_solving": 0.22,
+    "algorithmic_efficiency": 0.18,
+    "technical_understanding": 0.18,
+    "code_quality": 0.07,
+    "communication": 0.05
+  }
+}

@@ -23,6 +23,8 @@ class Evaluation(Base, TimestampMixin):
     confidence: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
     assisted_ratio: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     dimension_scores: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    intelligence_dimensions: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    candidate_archetype: Mapped[str] = mapped_column(String(64), default="UNCLASSIFIED", nullable=False)
     missing_evidence: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     contradictory_evidence: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     strengths: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)

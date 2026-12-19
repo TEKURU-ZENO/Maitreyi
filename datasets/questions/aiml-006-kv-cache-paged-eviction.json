@@ -1,0 +1,105 @@
+{
+  "question_id": "AIML-006",
+  "slug": "kv-cache-paged-block-allocator",
+  "title": "LLM Serving Paged KV-Cache Block Hit Counter",
+  "topic": "LLM Inference Infrastructure",
+  "difficulty": "Hard",
+  "interview_types": ["AI/ML", "System Design", "Backend"],
+  "version": "1.0",
+  "source_attribution": "MAITREYI Verified Original Problem Bank",
+  "license": "CC-BY-4.0",
+  "skills": ["LLM Inference", "Caching & LRU", "Hashing", "System Design"],
+  "supported_languages": ["python", "javascript", "java", "cpp"],
+  "entry_function": "count_prefix_cache_block_hits",
+  "parameter_order": ["max_blocks", "block_size", "token_requests"],
+  "comparison_mode": "exact",
+  "expected_complexity": {
+    "time": "O(TotalTokens)",
+    "space": "O(max_blocks * block_size)"
+  },
+  "description_markdown": "Modern LLM engines (such as vLLM / SGLang) cache KV tensors in fixed-size **prefix-hashed token blocks** of `block_size` tokens. Critically, block `b` of a prompt is uniquely identified by the **entire cumulative token prefix** `tokens[0 : (b + 1) * block_size]` (because causal attention makes block `b`'s KV states depend on all earlier tokens!).\n\nGiven an LRU block cache holding at most `max_blocks` full blocks (ignoring trailing partial blocks `< block_size`): for each prompt in `token_requests`, iterate its full blocks left-to-right:\n- If the cumulative prefix block is in cache, count a **cache hit** and refresh its LRU recency.\n- Otherwise insert it into the LRU cache (evicting the least-recently-used cached block if `len(cache) == max_blocks`).\n\nReturn the total number of block cache hits across all requests.",
+  "constraints": [
+    "1 <= max_blocks <= 5000",
+    "1 <= block_size <= 64",
+    "1 <= len(token_requests) <= 1000"
+  ],
+  "starter_code": {
+    "python": "def count_prefix_cache_block_hits(max_blocks: int, block_size: int, token_requests: list[list[int]]) -> int:\n    \"\"\"Return total full-block prefix KV-cache hits under LRU eviction.\"\"\"\n    pass\n",
+    "javascript": "function count_prefix_cache_block_hits(max_blocks, block_size, token_requests) {\n  // Write your solution here\n}\n",
+    "java": "class Solution {\n    public int count_prefix_cache_block_hits(int max_blocks, int block_size, int[][] token_requests) {\n        return 0;\n    }\n}\n",
+    "cpp": "#include <vector>\nusing namespace std;\nint count_prefix_cache_block_hits(int max_blocks, int block_size, vector<vector<int>>& token_requests) {\n    return 0;\n}\n"
+  },
+  "test_cases": [
+    {
+      "ordinal": 1,
+      "visibility": "public",
+      "input_data": { "max_blocks": 4, "block_size": 2, "token_requests": [[1, 2, 3, 4], [1, 2, 5, 6], [1, 2, 3, 4]] },
+      "expected_output": 3,
+      "explanation": "Req 1 caches (1,2),(1,2,3,4); Req 2 hits (1,2) & caches (1,2,5,6); Req 3 hits (1,2) and (1,2,3,4) => 3 hits."
+    },
+    {
+      "ordinal": 2,
+      "visibility": "public",
+      "input_data": { "max_blocks": 4, "block_size": 2, "token_requests": [[9, 9, 3, 4], [8, 8, 3, 4]] },
+      "expected_output": 0,
+      "explanation": "Second block [3,4] has different preceding tokens ([9,9] vs [8,8]), so causal KV states differ -> 0 hits!"
+    },
+    {
+      "ordinal": 3,
+      "visibility": "public",
+      "input_data": { "max_blocks": 1, "block_size": 2, "token_requests": [[1, 2, 3, 4], [1, 2]] },
+      "expected_output": 0,
+      "explanation": "Capacity 1: caching block 2 evicts block 1 during Req 1, so Req 2 misses."
+    },
+    {
+      "ordinal": 4,
+      "visibility": "hidden",
+      "input_data": { "max_blocks": 2, "block_size": 3, "token_requests": [[1, 2], [1, 2]] },
+      "expected_output": 0,
+      "explanation": "Trailing partial blocks shorter than block_size are not cached."
+    },
+    {
+      "ordinal": 5,
+      "visibility": "hidden",
+      "input_data": { "max_blocks": 2, "block_size": 2, "token_requests": [[1, 2], [3, 4], [1, 2], [5, 6], [3, 4], [1, 2]] },
+      "expected_output": 1,
+      "explanation": "Req 3 hits and refreshes [1,2], Req 4 evicts [3,4], Req 5 misses [3,4] and evicts [1,2], Req 6 misses."
+    },
+    {
+      "ordinal": 6,
+      "visibility": "hidden",
+      "input_data": { "max_blocks": 5, "block_size": 1, "token_requests": [[7, 8, 9], [7, 8, 10], [7, 8, 9]] },
+      "expected_output": 5,
+      "explanation": "Block size 1 prefix tree sharing."
+    }
+  ],
+  "reference_solutions": [
+    {
+      "language": "python",
+      "time_complexity": "O(TotalTokens)",
+      "space_complexity": "O(max_blocks * block_size)",
+      "source_code": "from collections import OrderedDict\n\ndef count_prefix_cache_block_hits(max_blocks: int, block_size: int, token_requests: list[list[int]]) -> int:\n    cache: OrderedDict[tuple[int, ...], None] = OrderedDict()\n    hits = 0\n    for tokens in token_requests:\n        full_blocks = len(tokens) // block_size\n        for b in range(full_blocks):\n            key = tuple(tokens[: (b + 1) * block_size])\n            if key in cache:\n                hits += 1\n                cache.move_to_end(key)\n            else:\n                if len(cache) >= max_blocks:\n                    cache.popitem(last=False)\n                cache[key] = None\n    return hits\n"
+    },
+    {
+      "language": "javascript",
+      "time_complexity": "O(TotalTokens)",
+      "space_complexity": "O(max_blocks * block_size)",
+      "source_code": "function count_prefix_cache_block_hits(max_blocks, block_size, token_requests) {\n  const cache = new Map();\n  let hits = 0;\n  for (const tokens of token_requests) {\n    const full = Math.floor(tokens.length / block_size);\n    for (let b = 0; b < full; b++) {\n      const key = tokens.slice(0, (b + 1) * block_size).join(',');\n      if (cache.has(key)) {\n        hits++;\n        cache.delete(key);\n        cache.set(key, true);\n      } else {\n        if (cache.size >= max_blocks) {\n          const oldest = cache.keys().next().value;\n          cache.delete(oldest);\n        }\n        cache.set(key, true);\n      }\n    }\n  }\n  return hits;\n}\n"
+    }
+  ],
+  "followup_probes": [
+    {
+      "intent": "probe_chained_block_hashing",
+      "trigger": "post_submission",
+      "question": "Hashing the entire slice tokens[:(b+1)*B] costs O(b*B) per block. How does vLLM compute each block's prefix key in O(B) constant time using parent-block hash chaining, and why must you never evict a parent block while its child remains pinned?"
+    }
+  ],
+  "evaluation_rubric": {
+    "functional_correctness": 0.30,
+    "problem_solving": 0.22,
+    "algorithmic_efficiency": 0.18,
+    "technical_understanding": 0.18,
+    "code_quality": 0.07,
+    "communication": 0.05
+  }
+}

@@ -12,8 +12,8 @@ class InterviewWebSocketManager:
         self._rooms: dict[str, set[WebSocket]] = defaultdict(set)
         self._recent_client_msg_ids: dict[str, deque[str]] = defaultdict(lambda: deque(maxlen=200))
 
-    async def connect(self, interview_id: str, websocket: WebSocket) -> None:
-        await websocket.accept()
+    async def connect(self, interview_id: str, websocket: WebSocket, subprotocol: str | None = None) -> None:
+        await websocket.accept(subprotocol=subprotocol)
         self._rooms[interview_id].add(websocket)
 
     def disconnect(self, interview_id: str, websocket: WebSocket) -> None:

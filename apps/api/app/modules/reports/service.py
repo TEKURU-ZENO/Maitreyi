@@ -15,6 +15,7 @@ from app.modules.evaluation.service import (
     evaluate_interview_session,
     get_interview_evaluation,
 )
+from app.modules.integrity.service import summarize_interview_integrity
 from app.modules.interviews.service import get_owned_interview
 from app.modules.questions.models import Question, QuestionVersion
 from app.modules.reports.models import Report, ReportShare
@@ -137,12 +138,13 @@ def generate_or_get_report(
     )
 
     cfg = interview.config_snapshot or {}
+    integrity_context = summarize_interview_integrity(db, interview.id)
     payload: dict[str, Any] = {
         "interview_id": interview.id,
         "generated_at": utc_now().isoformat(),
         "methodology_disclosure": (
             "MAITREYI assessments measure observable technical performance against an explicit role rubric "
-            "combining deterministic code execution and transcript evidence. Scores do not measure innate intelligence."
+            "and 6 Intelligence Dimensions combining deterministic execution, adaptation, AI fluency, and transcript evidence."
         ),
         "summary": {
             "overall_score": ev.overall_score,
@@ -152,6 +154,7 @@ def generate_or_get_report(
             "time_management_score": time_mgmt_score,
             "confidence": ev.confidence,
             "assisted_ratio": ev.assisted_ratio,
+            "candidate_archetype": ev.candidate_archetype,
             "is_overridden": ev.is_overridden,
             "job_role": cfg.get("job_role", "SDE"),
             "experience_level": cfg.get("experience_level", "Fresher"),
@@ -160,9 +163,11 @@ def generate_or_get_report(
             "programming_language": cfg.get("programming_language", "python"),
         },
         "dimension_scores": ev.dimension_scores,
+        "intelligence_dimensions": ev.intelligence_dimensions,
         "rubric_weights": ev.rubric_weights,
         "skill_breakdown": skill_breakdown,
         "question_breakdown": question_breakdown,
+        "integrity_summary": integrity_context,
         "strengths": ev.strengths,
         "weaknesses": ev.weaknesses,
         "recommendations": ev.recommendations,

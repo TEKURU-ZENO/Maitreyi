@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Rocket } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -29,6 +30,24 @@ export default function LoginPage() {
     }
   }
 
+  async function handleInstantFounderDemo() {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const boot = await api.demo.bootstrap();
+      setSession({
+        access_token: boot.access_token,
+        token_type: boot.token_type,
+        user: boot.user,
+      });
+      router.push("/showcase");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to initialize Founder Demo.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-obsidian flex items-center justify-center px-4">
       <div className="w-full max-w-md rounded-2xl border border-borderSubtle bg-panel p-8 shadow-2xl">
@@ -38,22 +57,33 @@ export default function LoginPage() {
           </div>
           <div>
             <div className="font-semibold tracking-wider text-white">MAITREYI</div>
-            <div className="text-xs text-slate-400">Candidate Authentication</div>
+            <div className="text-xs text-slate-400">Candidate &amp; Founder Access</div>
           </div>
         </div>
 
-        <h1 className="text-2xl font-bold text-white">Welcome back</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Sign in to resume your technical interviews and coding workspace.
-        </p>
+        <button
+          type="button"
+          onClick={() => void handleInstantFounderDemo()}
+          disabled={submitting}
+          className="w-full mb-5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 py-2.5 px-4 text-xs font-semibold text-white transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20"
+        >
+          <Rocket className="h-4 w-4" />
+          1-Click Instant Founder Demo (Seeded Sessions + Live AI)
+        </button>
+
+        <div className="relative my-4 flex items-center justify-center">
+          <span className="border-t border-borderSubtle w-full" />
+          <span className="bg-panel px-3 text-[11px] text-slate-500 uppercase">or sign in</span>
+          <span className="border-t border-borderSubtle w-full" />
+        </div>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          <div className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
               Email Address
@@ -63,7 +93,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="candidate@example.com"
+              placeholder="founder.demo@maitreyi.ai"
               className="w-full rounded-xl border border-borderSubtle bg-surface px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
             />
           </div>
@@ -85,9 +115,9 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 py-2.5 text-sm font-semibold text-white transition"
+            className="w-full rounded-xl border border-borderSubtle bg-surface hover:bg-slate-800 disabled:opacity-60 py-2.5 text-sm font-semibold text-white transition"
           >
-            {submitting ? "Signing in..." : "Sign In"}
+            {submitting ? "Signing in..." : "Sign In with Email"}
           </button>
         </form>
 

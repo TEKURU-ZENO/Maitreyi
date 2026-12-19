@@ -27,9 +27,12 @@ next-env.d.ts
 
 # Databases & local artifacts
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 postgres_data/
 redis_data/
+.maitreyi_workspaces/
 
 # IDE & OS
 .vscode/

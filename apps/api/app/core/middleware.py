@@ -1,4 +1,5 @@
 from collections import Counter
+import re
 import threading
 import time
 import uuid
@@ -9,6 +10,17 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.core.logging import get_logger, request_id_ctx
 
 logger = get_logger("http")
+
+SENSITIVE_QUERY_RE = re.compile(
+    r"((?:^|&)(?:token|ticket|access_token|refresh_token|api_key|key|secret|password)=)[^&]*",
+    re.IGNORECASE,
+)
+
+
+def redact_query_string(query: str) -> str:
+    if not query:
+        return ""
+    return SENSITIVE_QUERY_RE.sub(r"\1[REDACTED]", query)
 
 
 class PlatformMetricsRegistry:
@@ -81,10 +93,12 @@ class ObservabilityAndSecurityMiddleware(BaseHTTPMiddleware):
             response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
+            safe_qs = redact_query_string(request.url.query)
+            logged_path = f"{request.url.path}?{safe_qs}" if safe_qs else request.url.path
             logger.info(
-                f"{request.method} {request.url.path} -> {response.status_code}",
+                f"{request.method} {logged_path} -> {response.status_code}",
                 extra={
-                    "path": request.url.path,
+                    "path": logged_path,
                     "status_code": response.status_code,
                     "duration_ms": elapsed_ms,
                 },
