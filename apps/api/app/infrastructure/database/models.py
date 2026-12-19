@@ -38,6 +38,7 @@ from app.modules.recruiters.models import (
     Organization,
     OrganizationMember,
     RecruiterAssessment,
+    ReviewerAssignment,
     ReviewerNote,
 )
 from app.modules.repo_workspace.models import (
@@ -81,6 +82,7 @@ __all__ = [
     "RecruiterAssessment",
     "CandidateInvitation",
     "ReviewerNote",
+    "ReviewerAssignment",
     "JobDescriptionPlan",
     "RepoWorkspaceSession",
     "RepoAgentAction",

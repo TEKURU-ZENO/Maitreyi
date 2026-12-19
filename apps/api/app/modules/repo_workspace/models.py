@@ -57,3 +57,7 @@ class RepoAgentAction(Base, TimestampMixin):
     previous_content: Mapped[str] = mapped_column(Text, nullable=False)
     unified_diff: Mapped[str] = mapped_column(Text, nullable=False)
     decision: Mapped[str] = mapped_column(String(24), default="PENDING", nullable=False)
+    base_file_sha256: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    base_commit_sha: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    proposed_file_sha256: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    ai_attribution: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)

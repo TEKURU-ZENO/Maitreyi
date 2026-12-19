@@ -8,7 +8,7 @@ on:
 
 jobs:
   api-migrations-security-and-benchmarks:
-    name: FastAPI Migrations, Security, Integration & AI Benchmarks
+    name: FastAPI SQLite Migrations, SAST, Backup Drill & Benchmarks
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -18,8 +18,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependencies
-        run: pip install -e ".[dev]"
+      - name: Install dependencies & verify dependency integrity
+        run: |
+          pip install -e ".[dev]"
+          pip check
+      - name: Static Security, Secret & Container Topology Audit
+        run: python -m app.scripts.security_and_container_audit
       - name: Verify Alembic Migration Upgrade, Rollback & Re-Upgrade
         env:
           DATABASE_URL: sqlite:///./ci_migration_test.db
@@ -28,18 +32,66 @@ jobs:
           alembic downgrade 20261218_0001
           alembic upgrade head
           python -m app.scripts.seed_questions
-      - name: Run Full Pytest Suite (Auth, Sandbox, WS, Interviewer, Evaluator, Benchmarks)
+      - name: Backup & Disaster-Recovery Restoration Drill
+        run: python -m app.scripts.backup_and_restore_drill
+      - name: Run Full Pytest Suite (Auth, Sandbox, Failover, WS, Interviewer, Evaluator, Psychometrics)
         env:
           DATABASE_URL: sqlite:///./test_ci.db
           EXECUTION_PROVIDER: local_sandbox
           JWT_SECRET_KEY: ci-test-secret-key-at-least-32-bytes-long
         run: pytest -v
 
-  web-typecheck-and-build:
-    name: Next.js Typecheck & Production Build
+  api-postgresql-integration:
+    name: FastAPI PostgreSQL 16 Migrations & Multi-Tenant Integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: maitreyi
+          POSTGRES_PASSWORD: maitreyi_ci_password
+          POSTGRES_DB: maitreyi_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies with PostgreSQL driver
+        run: pip install -e ".[dev,postgres]"
+      - name: Verify Alembic Upgrade, Downgrade & Re-Upgrade on PostgreSQL 16
+        env:
+          DATABASE_URL: postgresql+psycopg://maitreyi:maitreyi_ci_password@localhost:5432/maitreyi_ci
+        run: |
+          alembic upgrade head
+          alembic downgrade 20261218_0001
+          alembic upgrade head
+          python -m app.scripts.seed_questions
+      - name: Run Full Pytest Suite Against Live PostgreSQL 16
+        env:
+          DATABASE_URL: postgresql+psycopg://maitreyi:maitreyi_ci_password@localhost:5432/maitreyi_ci
+          TEST_DATABASE_URL: postgresql+psycopg://maitreyi:maitreyi_ci_password@localhost:5432/maitreyi_ci
+          EXECUTION_PROVIDER: local_sandbox
+          JWT_SECRET_KEY: ci-pg-test-secret-key-at-least-32-bytes-long
+        run: pytest -v
+
+  web-typecheck-build-and-playwright:
+    name: Next.js Typecheck, Production Build & Playwright Browser E2E
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: pnpm/action-setup@v4
         with:
           version: 10
@@ -53,3 +105,16 @@ jobs:
         run: |
           pnpm --dir apps/web run typecheck
           pnpm --dir apps/web run build
+      - name: Install Playwright Chromium & Backend for Browser E2E
+        run: |
+          pip install -e "./apps/api[dev]"
+          pnpm --dir apps/web exec playwright install --with-deps chromium
+      - name: Run Playwright Five-Demo Browser E2E Verification
+        env:
+          JWT_SECRET_KEY: ci-playwright-secret-key-at-least-32-bytes
+          LLM_PROVIDER: heuristic
+        run: |
+          (cd apps/api && alembic upgrade head && python -m app.scripts.seed_questions && uvicorn app.main:app --host 127.0.0.1 --port 8000 &)
+          (cd apps/web && pnpm run start -- -p 3000 &)
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/v1/observability/health && curl -sf http://127.0.0.1:3000 && break || sleep 1; done
+          pnpm --dir apps/web run test:e2e

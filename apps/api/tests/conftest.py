@@ -27,18 +27,25 @@ from app.modules.questions.service import seed_questions_from_directory
 @pytest.fixture()
 def client(tmp_path: Path) -> Generator[TestClient, None, None]:
     rate_limiter.reset()
-    db_file = tmp_path / "test_maitreyi.db"
-    test_engine = create_engine(
-        f"sqlite:///{db_file}",
-        connect_args={"check_same_thread": False},
-    )
+    external_test_db_url = os.environ.get("TEST_DATABASE_URL", "").strip()
+    if external_test_db_url:
+        test_engine = create_engine(external_test_db_url, pool_pre_ping=True)
+        Base.metadata.drop_all(bind=test_engine)
+        Base.metadata.create_all(bind=test_engine)
+    else:
+        db_file = tmp_path / "test_maitreyi.db"
+        test_engine = create_engine(
+            f"sqlite:///{db_file}",
+            connect_args={"check_same_thread": False},
+        )
+        Base.metadata.create_all(bind=test_engine)
+
     TestingSessionLocal = sessionmaker(
         bind=test_engine,
         autoflush=False,
         autocommit=False,
         expire_on_commit=False,
     )
-    Base.metadata.create_all(bind=test_engine)
 
     settings = get_settings()
     with TestingSessionLocal() as seed_db:

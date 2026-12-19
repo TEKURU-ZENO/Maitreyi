@@ -30,7 +30,11 @@ class EvaluationResponse(BaseModel):
     confidence: float
     assisted_ratio: float
     dimension_scores: dict[str, float]
-    intelligence_dimensions: dict[str, float] = Field(default_factory=dict)
+    intelligence_dimensions: dict[str, float | None] = Field(default_factory=dict)
+    intelligence_evidence: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    deterministic_metrics: dict[str, Any] = Field(default_factory=dict)
+    model_judgments: dict[str, Any] = Field(default_factory=dict)
+    ai_attribution: dict[str, Any] = Field(default_factory=dict)
     candidate_archetype: str = "UNCLASSIFIED"
     rubric_weights: dict[str, float] = Field(default_factory=dict)
     missing_evidence: list[str]

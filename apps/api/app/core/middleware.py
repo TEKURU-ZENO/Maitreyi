@@ -12,7 +12,7 @@ from app.core.logging import get_logger, request_id_ctx
 logger = get_logger("http")
 
 SENSITIVE_QUERY_RE = re.compile(
-    r"((?:^|&)(?:token|ticket|access_token|refresh_token|api_key|key|secret|password)=)[^&]*",
+    r"((?:^|&)(?:token|ticket|access_token|refresh_token|invite_token|share_token|api_key|key|secret|password|authorization)=)[^&]*",
     re.IGNORECASE,
 )
 
@@ -21,6 +21,17 @@ def redact_query_string(query: str) -> str:
     if not query:
         return ""
     return SENSITIVE_QUERY_RE.sub(r"\1[REDACTED]", query)
+
+
+def redact_ws_subprotocols(subprotocols: list[str] | tuple[str, ...]) -> list[str]:
+    redacted: list[str] = []
+    for proto in subprotocols:
+        if proto.lower().startswith("ticket.") or proto.lower().startswith("bearer."):
+            prefix = proto.split(".", 1)[0]
+            redacted.append(f"{prefix}.[REDACTED]")
+        else:
+            redacted.append(proto)
+    return redacted
 
 
 class PlatformMetricsRegistry:

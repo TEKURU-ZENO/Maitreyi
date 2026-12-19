@@ -481,6 +481,20 @@ export const api = {
     },
   },
   recruiters: {
+    listTemplates() {
+      return apiFetch<Array<{
+        template_id: string;
+        title: string;
+        job_role: string;
+        interview_type: string;
+        difficulty: DifficultyLevel;
+        duration_minutes: 15 | 30 | 45 | 60;
+        question_slugs: string[];
+      }>>("/recruiters/templates");
+    },
+    exportAuditLogs(orgId: string) {
+      return apiFetch<Record<string, unknown>>(`/recruiters/organizations/${orgId}/audit-export`);
+    },
     createOrganization(data: { name: string; plan_tier: "starter" | "growth" | "enterprise" }) {
       return apiFetch<Record<string, unknown>>("/recruiters/organizations", {
         method: "POST",

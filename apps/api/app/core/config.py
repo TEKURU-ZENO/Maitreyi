@@ -91,12 +91,39 @@ class Settings(BaseSettings):
 
     llm_timeout_seconds: float = 35.0
     llm_max_retries: int = 1
+    llm_circuit_breaker_threshold: int = 3
+    llm_circuit_breaker_cooldown_seconds: float = 30.0
+
+    # Founder Demo Gating & Tenant Sandbox Security (Phase 0)
+    # Disabled by default in production unless explicitly enabled via ENABLE_FOUNDER_DEMO=true
+    enable_founder_demo: bool = True
+    allow_founder_demo_in_production: bool = False
+    founder_demo_reset_secret: str = ""
+
+    # Repository Sandbox Execution & Quotas (Phase 0 & Phase 4)
+    # "docker_isolated": disposable network-disabled container (`docker run --rm --network=none ...`)
+    # "auto": prefers disposable Docker container; permits clean staging local dev runner ONLY in development/test when allow_local_dev_repo_runner=True
+    repo_execution_mode: Literal["docker_isolated", "auto"] = "auto"
+    repo_sandbox_docker_image: str = "python:3.12-slim"
+    allow_local_dev_repo_runner: bool = True
+    repo_workspace_max_files: int = 40
+    repo_workspace_max_bytes: int = 2_000_000
+    repo_workspace_max_active_per_user: int = 15
+    repo_workspace_ttl_hours: int = 24
 
     # Seeding & Isolated Repo Workspaces
     auto_create_schema_in_dev: bool = True
     auto_seed_questions: bool = True
     datasets_dir: Path = DEFAULT_DATASETS_DIR
     repo_workspaces_root: Path = REPO_ROOT / ".maitreyi_workspaces"
+
+    @property
+    def is_founder_demo_allowed(self) -> bool:
+        if not self.enable_founder_demo:
+            return False
+        if self.environment in {"production", "staging"} and not self.allow_founder_demo_in_production:
+            return False
+        return True
 
     @property
     def effective_jwt_secret(self) -> str:

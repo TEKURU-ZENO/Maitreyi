@@ -237,4 +237,122 @@ REPO_TASK_TEMPLATES: dict[str, dict[str, Any]] = {
             ),
         },
     },
+    "repo-frontend-vdom-reconciler": {
+        "slug": "repo-frontend-vdom-reconciler",
+        "title": "Keyed Virtual-DOM Reconciler & State Update Batcher",
+        "track": "Frontend",
+        "difficulty": "Medium",
+        "summary": (
+            "Repair two UI runtime regressions across `vdom_runtime/reconciler.py` (duplicate/removed key patch calculation) "
+            "and `vdom_runtime/batcher.py` (FIFO state reducer ordering during batched flushes)."
+        ),
+        "files": {
+            "README.md": "# Keyed Virtual-DOM Runtime\n\nRun `pytest` to inspect failing tests across `vdom_runtime/`.\n",
+            "vdom_runtime/__init__.py": '"""Virtual DOM runtime package."""\n',
+            "vdom_runtime/reconciler.py": (
+                "def compute_keyed_patch(old_keys: list[str], new_keys: list[str]) -> dict[str, list[str]]:\n"
+                '    """Returnmounted additions and unmounted removals preserving new_keys / old_keys relative order."""\n'
+                "    # BUG: Returns sorted sets instead of preserving order and misses removed keys!\n"
+                "    added = sorted(set(new_keys) - set(old_keys))\n"
+                "    return {'mount': added, 'unmount': []}\n"
+            ),
+            "vdom_runtime/batcher.py": (
+                "def flush_state_queue(initial: int, deltas: list[int]) -> int:\n"
+                '    """Apply queued state deltas in FIFO order, clamping state >= 0 after each step."""\n'
+                "    # BUG: Sums all deltas before clamping instead of clamping per queued transition!\n"
+                "    return max(0, initial + sum(deltas))\n"
+            ),
+            "tests/test_vdom_runtime.py": (
+                "from vdom_runtime.batcher import flush_state_queue\n"
+                "from vdom_runtime.reconciler import compute_keyed_patch\n\n\n"
+                "def test_keyed_mount_and_unmount_order():\n"
+                "    patch = compute_keyed_patch(['b', 'a', 'c'], ['d', 'a', 'e'])\n"
+                "    assert patch == {'mount': ['d', 'e'], 'unmount': ['b', 'c']}\n\n\n"
+                "def test_stepwise_fifo_clamped_flush():\n"
+                "    assert flush_state_queue(2, [-5, 4]) == 4\n"
+            ),
+        },
+        "agent_reference_fixes": {
+            "vdom_runtime/reconciler.py": (
+                "def compute_keyed_patch(old_keys: list[str], new_keys: list[str]) -> dict[str, list[str]]:\n"
+                '    """Return mounted additions and unmounted removals preserving new_keys / old_keys relative order."""\n'
+                "    old_set = set(old_keys)\n"
+                "    new_set = set(new_keys)\n"
+                "    added = [k for k in new_keys if k not in old_set]\n"
+                "    removed = [k for k in old_keys if k not in new_set]\n"
+                "    return {'mount': added, 'unmount': removed}\n"
+            ),
+            "vdom_runtime/batcher.py": (
+                "def flush_state_queue(initial: int, deltas: list[int]) -> int:\n"
+                '    """Apply queued state deltas in FIFO order, clamping state >= 0 after each step."""\n'
+                "    cur = max(0, initial)\n"
+                "    for d in deltas:\n"
+                "        cur = max(0, cur + d)\n"
+                "    return cur\n"
+            ),
+        },
+    },
+    "repo-systems-wal-consistent-ring": {
+        "slug": "repo-systems-wal-consistent-ring",
+        "title": "Consistent-Hash Storage Ring & Checksummed WAL Replay",
+        "track": "Systems",
+        "difficulty": "Hard",
+        "summary": (
+            "Fix wrap-around clockwise ring routing in `storage_engine/ring.py` and corrupted tail-frame truncation "
+            "during crash recovery in `storage_engine/wal.py`."
+        ),
+        "files": {
+            "README.md": "# Storage Ring & Crash-Safe WAL\n\nRun `pytest` to inspect failing systems tests.\n",
+            "storage_engine/__init__.py": '"""Storage engine package."""\n',
+            "storage_engine/ring.py": (
+                "from bisect import bisect_left\n\n\n"
+                "def route_token(sorted_ring: list[tuple[int, str]], key_token: int) -> str:\n"
+                "    # BUG: Fails with IndexError when key_token > max ring token instead of wrapping to 0!\n"
+                "    pos = bisect_left(sorted_ring, (key_token, ''))\n"
+                "    return sorted_ring[pos][1]\n"
+            ),
+            "storage_engine/wal.py": (
+                "def replay_valid_wal_frames(frames: list[tuple[str, str, int]]) -> dict[str, str]:\n"
+                '    """Replay (key, val, expected_len) frames; stop immediately at the first torn/corrupt tail frame."""\n'
+                "    # BUG: Continues replaying frames after a torn frame instead of halting recovery at corruption point!\n"
+                "    state: dict[str, str] = {}\n"
+                "    for k, v, exp_len in frames:\n"
+                "        if len(v) == exp_len:\n"
+                "            state[k] = v\n"
+                "    return state\n"
+            ),
+            "tests/test_storage_engine.py": (
+                "from storage_engine.ring import route_token\n"
+                "from storage_engine.wal import replay_valid_wal_frames\n\n\n"
+                "def test_ring_wrap_around():\n"
+                "    ring = [(10, 'n1'), (50, 'n2')]\n"
+                "    assert route_token(ring, 75) == 'n1'\n"
+                "    assert route_token(ring, 10) == 'n1'\n\n\n"
+                "def test_wal_halts_at_first_torn_frame():\n"
+                "    frames = [('a', 'ok', 2), ('b', 'torn', 9), ('c', 'after', 5)]\n"
+                "    assert replay_valid_wal_frames(frames) == {'a': 'ok'}\n"
+            ),
+        },
+        "agent_reference_fixes": {
+            "storage_engine/ring.py": (
+                "from bisect import bisect_left\n\n\n"
+                "def route_token(sorted_ring: list[tuple[int, str]], key_token: int) -> str:\n"
+                "    tokens = [t for t, _ in sorted_ring]\n"
+                "    pos = bisect_left(tokens, key_token)\n"
+                "    if pos >= len(sorted_ring):\n"
+                "        pos = 0\n"
+                "    return sorted_ring[pos][1]\n"
+            ),
+            "storage_engine/wal.py": (
+                "def replay_valid_wal_frames(frames: list[tuple[str, str, int]]) -> dict[str, str]:\n"
+                '    """Replay (key, val, expected_len) frames; stop immediately at the first torn/corrupt tail frame."""\n'
+                "    state: dict[str, str] = {}\n"
+                "    for k, v, exp_len in frames:\n"
+                "        if len(v) != exp_len:\n"
+                "            break\n"
+                "        state[k] = v\n"
+                "    return state\n"
+            ),
+        },
+    },
 }

@@ -231,6 +231,9 @@ def export_candidate_data_bundle(db: Session, user: User) -> dict[str, Any]:
 
 
 def delete_candidate_account(db: Session, user: User) -> None:
+    from app.modules.auth.dependencies import assert_not_demo_sandbox
+
+    assert_not_demo_sandbox(user, "delete the shared demo sandbox account")
     record_audit_log(
         db,
         action="candidate.account_deleted",

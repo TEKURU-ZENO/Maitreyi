@@ -2,10 +2,15 @@ import re
 from typing import Any
 
 from fastapi import HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.integrations.llm.client import call_structured_llm, detect_prompt_injection
+from app.integrations.llm.client import (
+    LLMExecutionMetadata,
+    call_structured_llm_with_meta,
+    detect_prompt_injection,
+)
 from app.modules.assistant.models import (
     AssistantInteraction,
     CodeProvenanceRecord,
@@ -38,8 +43,14 @@ from app.modules.questions.models import Question, QuestionVersion
 from app.modules.submissions.models import Submission
 from app.modules.transcripts.models import TranscriptEntry
 
-RUBRIC_VERSION = "3.0"
-EVALUATOR_VERSION = "3.0"
+RUBRIC_VERSION = "3.1"
+EVALUATOR_VERSION = "3.1"
+
+
+class QualitativeEvaluationLLMSchema(BaseModel):
+    technical_understanding: float = Field(ge=0.0, le=100.0)
+    communication: float = Field(ge=0.0, le=100.0)
+    problem_solving: float = Field(ge=0.0, le=100.0)
 
 EMAIL_REDACT_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
@@ -65,10 +76,11 @@ def _blind_candidate_text(text: str) -> str:
 
 def _classify_candidate_archetype(
     functional_correctness: float,
-    execution_intel: float,
-    reasoning_intel: float,
-    adaptation_intel: float,
-    ai_fluency: float,
+    execution_intel: float | None,
+    reasoning_intel: float | None,
+    adaptation_intel: float | None,
+    adaptation_status: str,
+    ai_fluency: float | None,
     assisted_ratio: float,
     had_assistant_usage: bool,
 ) -> str:
@@ -76,18 +88,23 @@ def _classify_candidate_archetype(
     Distinguishes the three signature engineering profiles highlighted in Section 6:
       - Candidate A: Working code, weak/unverified reasoning -> CODE_ONLY_UNVERIFIED_REASONING
       - Candidate B: Uses AI assistant critically + defends every architectural decision -> AI_FLUENT_ARCHITECT
-      - Candidate C: Imperfect or recovering execution + strong debugging, reasoning & adaptation -> RESILIENT_DEBUGGER_AND_REASONER
+      - Candidate C: Imperfect or recovering execution + strong observed debugging, reasoning & adaptation -> RESILIENT_DEBUGGER_AND_REASONER
       - Strong independent code + strong reasoning -> INDEPENDENT_FIRST_PRINCIPLES_ENGINEER
     """
-    if functional_correctness >= 85.0 and execution_intel >= 75.0 and reasoning_intel < 48.0:
+    ex = execution_intel or 0.0
+    re_i = reasoning_intel or 0.0
+    ad_i = adaptation_intel or 0.0
+    ai_f = ai_fluency or 0.0
+
+    if functional_correctness >= 85.0 and ex >= 75.0 and re_i < 48.0:
         return "CODE_ONLY_UNVERIFIED_REASONING"
-    if (had_assistant_usage or assisted_ratio > 0.0) and reasoning_intel >= 72.0 and ai_fluency >= 70.0:
+    if (had_assistant_usage or assisted_ratio > 0.0) and re_i >= 72.0 and ai_f >= 70.0:
         return "AI_FLUENT_ARCHITECT"
-    if adaptation_intel >= 72.0 and reasoning_intel >= 65.0 and execution_intel < 85.0:
+    if adaptation_status == "OBSERVED" and ad_i >= 72.0 and re_i >= 65.0 and ex < 85.0:
         return "RESILIENT_DEBUGGER_AND_REASONER"
-    if adaptation_intel >= 80.0 and reasoning_intel >= 75.0 and execution_intel >= 85.0:
+    if adaptation_status == "OBSERVED" and ad_i >= 80.0 and re_i >= 75.0 and ex >= 85.0:
         return "ADAPTIVE_SYSTEMS_ENGINEER"
-    if execution_intel >= 80.0 and reasoning_intel >= 72.0:
+    if ex >= 80.0 and re_i >= 72.0:
         return "INDEPENDENT_FIRST_PRINCIPLES_ENGINEER"
     return "DEVELOPING_FUNDAMENTALS"
 
@@ -106,6 +123,10 @@ def _serialize_evaluation(ev: Evaluation, weights: dict[str, float]) -> Evaluati
         assisted_ratio=ev.assisted_ratio,
         dimension_scores=ev.dimension_scores or {},
         intelligence_dimensions=ev.intelligence_dimensions or {},
+        intelligence_evidence=ev.intelligence_evidence or {},
+        deterministic_metrics=ev.deterministic_metrics or {},
+        model_judgments=ev.model_judgments or {},
+        ai_attribution=ev.ai_attribution or {},
         candidate_archetype=ev.candidate_archetype or "UNCLASSIFIED",
         rubric_weights=weights,
         missing_evidence=ev.missing_evidence or [],
@@ -324,6 +345,19 @@ def evaluate_interview_session(
     # --- LAYER 2 & LAYER 3: AI REASONING & COMMUNICATION EVALUATION (IDENTITY-BLIND) ---
     candidate_turns = [t for t in transcripts if t.speaker == "candidate"]
     debugging_mentions = 0
+    concepts_found: list[str] = []
+    complexities_found: list[str] = []
+    llm_meta = LLMExecutionMetadata(
+        provider="none_no_transcript",
+        model_name="none",
+        tier="deterministic",
+        is_live_neural_llm=False,
+        is_fallback=False,
+        failover_occurred=False,
+        attempted_providers=[],
+    )
+    model_judgments: dict[str, Any] = {}
+
     if not candidate_turns:
         missing_evidence.append("No candidate technical explanations or follow-up responses were recorded.")
         technical_understanding = 0.0
@@ -393,7 +427,7 @@ def evaluate_interview_session(
                 "problem_solving": ps_score,
             }
 
-        qual = call_structured_llm(
+        qual, llm_meta = call_structured_llm_with_meta(
             db=db,
             task_type="qualitative_evaluation",
             system_prompt=(
@@ -408,16 +442,34 @@ def evaluate_interview_session(
                 f"Anonymized candidate turns: {blinded_turns[:10]}"
             ),
             fallback_builder=_heuristic_qualitative,
+            response_schema=QualitativeEvaluationLLMSchema,
             interview_id=interview.id,
         )
         baseline_q = _heuristic_qualitative()
-        # Anchor external/local LLM qualitative outputs within +/-12 pts of verified evidence guardrails so misconceptions cannot be accidentally forgiven
         raw_tu = float(qual.get("technical_understanding", baseline_q["technical_understanding"]))
         raw_cm = float(qual.get("communication", baseline_q["communication"]))
         raw_ps = float(qual.get("problem_solving", baseline_q["problem_solving"]))
         technical_understanding = round(min(baseline_q["technical_understanding"] + 10.0, max(baseline_q["technical_understanding"] - 10.0, raw_tu)), 1)
         communication = round(min(baseline_q["communication"] + 10.0, max(baseline_q["communication"] - 10.0, raw_cm)), 1)
         problem_solving = round(min(baseline_q["problem_solving"] + 10.0, max(baseline_q["problem_solving"] - 10.0, raw_ps)), 1)
+
+        model_judgments = {
+            "raw_model_scores": {
+                "technical_understanding": round(raw_tu, 1),
+                "communication": round(raw_cm, 1),
+                "problem_solving": round(raw_ps, 1),
+            },
+            "rubric_anchored_scores": {
+                "technical_understanding": technical_understanding,
+                "communication": communication,
+                "problem_solving": problem_solving,
+            },
+            "extracted_concepts": concepts_found,
+            "extracted_complexities": complexities_found,
+            "misconception_penalty_applied": misconception_penalty,
+            "identity_blinded": True,
+            "ai_attribution": llm_meta.to_dict(),
+        }
 
         for t in candidate_turns[:4]:
             evidence_specs.append(
@@ -467,34 +519,90 @@ def evaluate_interview_session(
         "communication": round(min(100.0, max(0.0, communication)), 1),
     }
 
-    # --- SECTION 6: SIX MAITREYI INTELLIGENCE DIMENSIONS ---
-    execution_intelligence = round(
-        dimension_scores["functional_correctness"] * 0.65 + dimension_scores["algorithmic_efficiency"] * 0.35,
-        1,
-    )
-    reasoning_intelligence = round(
-        dimension_scores["technical_understanding"] * 0.60 + dimension_scores["problem_solving"] * 0.40,
-        1,
-    )
-    # Adaptation Intelligence rewards iterative v1->v2 debugging recovery and diagnostic explanations!
-    recovery_bonus = min(35.0, sum(recovery_deltas) * 0.45 + debugging_mentions * 5.0)
-    adaptation_intelligence = round(
-        min(
-            98.0,
-            max(
-                dimension_scores["problem_solving"] * 0.55 + recovery_bonus + (15.0 if len(submissions) >= 2 else 5.0),
-                reasoning_intelligence * 0.80,
+    # --- PHASE 5: SEPARATED DETERMINISTIC METRICS & OBSERVED-VS-INFERRED 6-INTELLIGENCE EVIDENCE ---
+    sub_ids = [s.id for s in submissions]
+    turn_ids = [t.id for t in candidate_turns]
+    assistant_ids = [a.id for a in assistant_turns]
+
+    deterministic_metrics = {
+        "assigned_questions_count": assigned_q_count,
+        "submissions_count": len(submissions),
+        "full_submit_executed": any(s.mode == "submit" for s in submissions),
+        "question_correctness_scores": correctness_scores,
+        "question_efficiency_scores": efficiency_scores,
+        "question_code_quality_scores": code_quality_scores,
+        "recovery_deltas_pct": [round(d, 1) for d in recovery_deltas],
+        "assisted_char_ratio": assisted_ratio,
+        "assistant_interactions_count": len(assistant_turns),
+    }
+
+    # 1. Execution Intelligence
+    if submissions:
+        execution_intelligence: float | None = round(
+            dimension_scores["functional_correctness"] * 0.65 + dimension_scores["algorithmic_efficiency"] * 0.35,
+            1,
+        )
+        exec_status = "OBSERVED"
+        exec_conf = 0.94 if any(s.mode == "submit" for s in submissions) else 0.72
+        exec_unc = 4.0 if any(s.mode == "submit" for s in submissions) else 11.0
+    else:
+        execution_intelligence = None
+        exec_status = "NOT_OBSERVED"
+        exec_conf = 0.0
+        exec_unc = None
+
+    # 2. Reasoning Intelligence
+    if candidate_turns:
+        reasoning_intelligence: float | None = round(
+            dimension_scores["technical_understanding"] * 0.60 + dimension_scores["problem_solving"] * 0.40,
+            1,
+        )
+        reas_status = "OBSERVED"
+        reas_conf = 0.88 if len(candidate_turns) >= 2 else 0.74
+        reas_unc = 6.0 if len(candidate_turns) >= 2 else 10.5
+    else:
+        reasoning_intelligence = None
+        reas_status = "NOT_OBSERVED"
+        reas_conf = 0.0
+        reas_unc = None
+
+    # 3. Adaptation Intelligence (OBSERVED only when real failure->recovery or root-cause debugging occurred!)
+    has_observed_adaptation = bool(recovery_deltas) or (len(submissions) >= 2 and debugging_mentions >= 1)
+    if has_observed_adaptation:
+        recovery_bonus = min(35.0, sum(recovery_deltas) * 0.45 + debugging_mentions * 5.0)
+        adaptation_intelligence: float | None = round(
+            min(
+                98.0,
+                dimension_scores["problem_solving"] * 0.55 + recovery_bonus + 14.0,
             ),
-        ),
-        1,
-    )
-    # AI Fluency: measures critical steering (PLAN/ASK + modified/verified AGENT patches + strong defense of assisted work)
-    if assistant_turns or assisted_ratio > 0:
+            1,
+        )
+        adapt_status = "OBSERVED"
+        adapt_conf = 0.86
+        adapt_unc = 6.5
+    elif candidate_turns:
+        # Inferred from edge-case / constraint reasoning when candidate passed on first try without failure recovery
+        adaptation_intelligence = round(
+            min(92.0, (reasoning_intelligence or 0.0) * 0.82 + min(10.0, debugging_mentions * 3.5)),
+            1,
+        )
+        adapt_status = "INFERRED"
+        adapt_conf = 0.56
+        adapt_unc = 14.0
+    else:
+        adaptation_intelligence = None
+        adapt_status = "NOT_OBSERVED"
+        adapt_conf = 0.0
+        adapt_unc = None
+
+    # 4. AI Fluency (STRICT PHASE 5 RULE: NEVER fabricate a numeric AI fluency score when AI was not used!)
+    had_ai_usage = bool(assistant_turns) or assisted_ratio > 0.0
+    if had_ai_usage:
         good_prompts = sum(1 for a in assistant_turns if len(a.user_prompt.split()) >= 5 and a.decision != "BLOCKED_POLICY")
         modified_or_reviewed = any(p.source_type == "AI_MODIFIED" for p in provenance_rows) or any(
             a.decision in {"REJECTED", "ROLLED_BACK"} or a.mode == "PLAN" for a in assistant_turns
         )
-        ai_fluency = round(
+        ai_fluency: float | None = round(
             min(
                 97.0,
                 30.0
@@ -504,19 +612,45 @@ def evaluate_interview_session(
             ),
             1,
         )
+        ai_fluency_status = "OBSERVED"
+        ai_fluency_conf = 0.85
+        ai_fluency_unc = 7.0
     else:
-        # Unassisted session: AI fluency reflects baseline independent verification discipline
-        ai_fluency = round(min(90.0, execution_intelligence * 0.4 + reasoning_intelligence * 0.5), 1)
+        ai_fluency = None
+        ai_fluency_status = "NOT_OBSERVED"
+        ai_fluency_conf = 0.0
+        ai_fluency_unc = None
 
-    engineering_intelligence = round(
-        dimension_scores["code_quality"] * 0.50
-        + dimension_scores["algorithmic_efficiency"] * 0.25
-        + dimension_scores["technical_understanding"] * 0.25,
-        1,
-    )
-    communication_intelligence = dimension_scores["communication"]
+    # 5. Engineering Intelligence
+    if submissions:
+        engineering_intelligence: float | None = round(
+            dimension_scores["code_quality"] * 0.50
+            + dimension_scores["algorithmic_efficiency"] * 0.25
+            + dimension_scores["technical_understanding"] * 0.25,
+            1,
+        )
+        eng_status = "OBSERVED" if candidate_turns else "INFERRED"
+        eng_conf = 0.82 if candidate_turns else 0.62
+        eng_unc = 7.5 if candidate_turns else 12.5
+    else:
+        engineering_intelligence = None
+        eng_status = "NOT_OBSERVED"
+        eng_conf = 0.0
+        eng_unc = None
 
-    intelligence_dimensions = {
+    # 6. Communication Intelligence
+    if candidate_turns:
+        communication_intelligence: float | None = dimension_scores["communication"]
+        comm_status = "OBSERVED"
+        comm_conf = 0.88 if len(candidate_turns) >= 2 else 0.72
+        comm_unc = 6.0 if len(candidate_turns) >= 2 else 10.0
+    else:
+        communication_intelligence = None
+        comm_status = "NOT_OBSERVED"
+        comm_conf = 0.0
+        comm_unc = None
+
+    intelligence_dimensions: dict[str, float | None] = {
         "execution_intelligence": execution_intelligence,
         "reasoning_intelligence": reasoning_intelligence,
         "adaptation_intelligence": adaptation_intelligence,
@@ -525,14 +659,106 @@ def evaluate_interview_session(
         "communication_intelligence": communication_intelligence,
     }
 
+    intelligence_evidence: dict[str, dict[str, Any]] = {
+        "execution_intelligence": {
+            "status": exec_status,
+            "score": execution_intelligence,
+            "confidence": exec_conf,
+            "uncertainty_band": exec_unc,
+            "what_was_observed": (
+                [f"{len(submissions)} submission(s) executed; functional correctness={dimension_scores['functional_correctness']}/100, efficiency={dimension_scores['algorithmic_efficiency']}/100."]
+                if submissions
+                else ["No code submissions were executed."]
+            ),
+            "supporting_sources": sub_ids,
+            "what_was_inferred": [] if any(s.mode == "submit" for s in submissions) else ["Hidden edge-case robustness inferred from public runs only."],
+            "evidence_that_would_change_score": "Execute full submit against hidden boundary test suites across additional complexity scales.",
+        },
+        "reasoning_intelligence": {
+            "status": reas_status,
+            "score": reasoning_intelligence,
+            "confidence": reas_conf,
+            "uncertainty_band": reas_unc,
+            "what_was_observed": (
+                [f"{len(candidate_turns)} verbal/written explanation turn(s) covering concepts: {concepts_found or ['none']}."]
+                if candidate_turns
+                else ["No candidate technical explanation turns recorded."]
+            ),
+            "supporting_sources": turn_ids,
+            "what_was_inferred": [],
+            "evidence_that_would_change_score": "Multi-turn oral defense of invariants, asymptotic bounds, and alternative data-structure trade-offs.",
+        },
+        "adaptation_intelligence": {
+            "status": adapt_status,
+            "score": adaptation_intelligence,
+            "confidence": adapt_conf,
+            "uncertainty_band": adapt_unc,
+            "what_was_observed": (
+                [f"Observed multi-submission test recovery deltas={recovery_deltas} and {debugging_mentions} diagnostic term(s)."]
+                if has_observed_adaptation
+                else ["No multi-attempt test-failure recovery cycle occurred during session."]
+            ),
+            "supporting_sources": [*sub_ids, *turn_ids],
+            "what_was_inferred": (
+                ["Estimated adaptability from edge-case and invariant reasoning without live failure-recovery observation."]
+                if adapt_status == "INFERRED"
+                else []
+            ),
+            "evidence_that_would_change_score": "Introduce mid-interview constraint mutation or observe debugging recovery on a failing repository test suite.",
+        },
+        "ai_fluency": {
+            "status": ai_fluency_status,
+            "score": ai_fluency,
+            "confidence": ai_fluency_conf,
+            "uncertainty_band": ai_fluency_unc,
+            "what_was_observed": (
+                [f"{len(assistant_turns)} AI assistant turn(s) with assisted_char_ratio={assisted_ratio}."]
+                if had_ai_usage
+                else ["Candidate did not invoke the AI coding assistant; AI fluency was not observed."]
+            ),
+            "supporting_sources": assistant_ids,
+            "what_was_inferred": [],
+            "evidence_that_would_change_score": "Observe candidate prompting, diff review, patch rejection/modification, and oral defense in an AI-enabled or Repo Agent task.",
+        },
+        "engineering_intelligence": {
+            "status": eng_status,
+            "score": engineering_intelligence,
+            "confidence": eng_conf,
+            "uncertainty_band": eng_unc,
+            "what_was_observed": (
+                [f"Code structure quality={dimension_scores['code_quality']}/100 across {len(submissions)} submission(s)."]
+                if submissions
+                else ["No code artifact submitted."]
+            ),
+            "supporting_sources": sub_ids,
+            "what_was_inferred": ["Multi-module maintainability inferred from single-problem code hygiene; use Repo Lab for multi-file verification."],
+            "evidence_that_would_change_score": "Evaluate multi-file modular design, Git commit hygiene, and regression handling in an Agentic Repository workspace.",
+        },
+        "communication_intelligence": {
+            "status": comm_status,
+            "score": communication_intelligence,
+            "confidence": comm_conf,
+            "uncertainty_band": comm_unc,
+            "what_was_observed": (
+                [f"Assessed structural clarity and technical defense across {len(candidate_turns)} turn(s)."]
+                if candidate_turns
+                else ["No candidate communication turns recorded."]
+            ),
+            "supporting_sources": turn_ids,
+            "what_was_inferred": [],
+            "evidence_that_would_change_score": "Additional follow-up responses defending architectural trade-offs under constraint changes.",
+        },
+    }
+
     archetype = _classify_candidate_archetype(
         functional_correctness=dimension_scores["functional_correctness"],
         execution_intel=execution_intelligence,
         reasoning_intel=reasoning_intelligence,
         adaptation_intel=adaptation_intelligence,
+        adaptation_status=adapt_status,
         ai_fluency=ai_fluency,
         assisted_ratio=assisted_ratio,
-        had_assistant_usage=bool(assistant_turns),
+        had_assistant_usage=had_ai_usage,
     )
 
     raw_overall = sum(dimension_scores[dim] * weights.get(dim, 0.0) for dim in DIMENSIONS)
@@ -611,6 +837,10 @@ def evaluate_interview_session(
         assisted_ratio=assisted_ratio,
         dimension_scores=dimension_scores,
         intelligence_dimensions=intelligence_dimensions,
+        intelligence_evidence=intelligence_evidence,
+        deterministic_metrics=deterministic_metrics,
+        model_judgments=model_judgments,
+        ai_attribution=llm_meta.to_dict(),
         candidate_archetype=archetype,
         missing_evidence=missing_evidence,
         contradictory_evidence=contradictory_evidence,

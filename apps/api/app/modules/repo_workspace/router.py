@@ -14,6 +14,7 @@ from app.modules.repo_workspace.service import (
     UpdateRepoFileRequest,
     _get_owned_repo_session,
     _serialize_repo_session,
+    cleanup_expired_repo_workspaces,
     commit_candidate_changes,
     create_repo_workspace_session,
     decide_repo_agent_patch,
@@ -27,6 +28,14 @@ from app.modules.repo_workspace.service import (
 )
 
 router = APIRouter(prefix="/repo-workspaces", tags=["repo-workspaces"])
+
+
+@router.post("/cleanup-expired")
+def post_cleanup_expired(
+    _current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    return cleanup_expired_repo_workspaces(db)
 
 
 @router.get("/templates")
@@ -69,7 +78,7 @@ def get_file(
     path: str = Query(...),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> dict[str, str]:
+) -> dict[str, Any]:
     return read_repo_file(db, current_user, session_id, path)
 
 

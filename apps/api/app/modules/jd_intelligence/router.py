@@ -10,8 +10,10 @@ from app.modules.jd_intelligence.service import (
     JDAnalyzeRequest,
     JDPlanUpdateRequest,
     analyze_job_description,
+    approve_jd_plan,
     launch_or_publish_jd_plan,
     list_jd_plans,
+    run_jd_extraction_benchmark,
     update_jd_plan,
 )
 
@@ -45,6 +47,15 @@ def edit_jd_plan(
     return update_jd_plan(db, current_user, plan_id, payload)
 
 
+@router.post("/plans/{plan_id}/approve")
+def post_approve_jd_plan(
+    plan_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return approve_jd_plan(db, current_user, plan_id)
+
+
 @router.post("/plans/{plan_id}/publish")
 def publish_or_launch_plan(
     plan_id: str,
@@ -53,3 +64,11 @@ def publish_or_launch_plan(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     return launch_or_publish_jd_plan(db, current_user, plan_id, publish_to_org_id=organization_id)
+
+
+@router.post("/benchmark")
+def post_run_jd_benchmark(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    return run_jd_extraction_benchmark(db, current_user)

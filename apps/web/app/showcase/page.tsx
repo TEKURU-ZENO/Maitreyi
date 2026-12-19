@@ -169,7 +169,7 @@ export default function FounderShowcasePage() {
               >
                 <div>
                   <div className="text-xs font-semibold text-indigo-300 uppercase">
-                    Live AI/ML Track
+                    Demo 1 · Adaptive AI/ML Interview
                   </div>
                   <div className="mt-1 text-base font-bold text-white">
                     AIML-002: Causal Self-Attention
@@ -193,7 +193,7 @@ export default function FounderShowcasePage() {
               >
                 <div>
                   <div className="text-xs font-semibold text-cyan-300 uppercase">
-                    Agentic Git Repo IDE
+                    Demo 2 · Secure Agentic Repo Lab
                   </div>
                   <div className="mt-1 text-base font-bold text-white">
                     Multi-File Hybrid RAG Service
@@ -216,7 +216,7 @@ export default function FounderShowcasePage() {
             >
               <div>
                 <div className="text-xs font-semibold text-emerald-300 uppercase">
-                  JD Intelligence Engine
+                  Demo 4 · Ontology JD-to-Interview
                 </div>
                 <div className="mt-1 text-base font-bold text-white">
                   Job-Description-to-Interview
@@ -237,10 +237,10 @@ export default function FounderShowcasePage() {
           <section className="space-y-4">
             <div>
               <h2 className="text-lg font-bold text-white">
-                Core Product Proof: Candidate A vs Candidate B vs Candidate C
+                Demo 3 · Candidate A vs Candidate B vs Candidate C Differentiation
               </h2>
               <p className="text-xs text-slate-400">
-                Conventional test-case graders award all three candidates 100% on final test pass rate. MAITREYI separates them across 6 Intelligence Dimensions.
+                Separates working memorized code, AI-fluent architectural engineering, and multi-attempt root-cause debugging across Observed, Inferred, and Not Observed dimensions.
               </p>
             </div>
 
@@ -281,7 +281,7 @@ export default function FounderShowcasePage() {
                                 {k.replace("_intelligence", "").replace(/_/g, " ")}
                               </span>
                               <span className="font-mono font-semibold text-slate-100">
-                                {v}/100
+                                {v !== null ? `${v}/100` : "Not Observed"}
                               </span>
                             </div>
                           ),
@@ -317,10 +317,10 @@ export default function FounderShowcasePage() {
               <div>
                 <h2 className="text-base font-semibold text-white flex items-center gap-2">
                   <FlaskConical className="h-4 w-4 text-cyan-400" />
-                  Multi-Rater Human Expert Agreement &amp; Fairness Study (12 Sessions × 3 Raters)
+                  Demo 5 · Psychometric Validation Benchmark (12 Dev + 8 Held-Out Sessions × 3 Reference Ratings)
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Computes pairwise human inter-rater reliability, AI-to-human Pearson r / Spearman rho / MAE, F1 hire agreement, paraphrase stability, and counterfactual demographic invariance.
+                  Computes Shrout-Fleiss ICC(2,1) &amp; ICC(2,3), 1,000-bootstrap 95% CIs, 5-bin ECE, Brier score, Quadratic Weighted Kappa, and Name &amp; ESL phrasing invariance on curated benchmark fixtures.
                 </p>
               </div>
               <button
@@ -339,43 +339,63 @@ export default function FounderShowcasePage() {
             </div>
 
             {researchResult && irr && agree && cls && inv && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 text-xs">
-                <div className="rounded-xl border border-borderSubtle bg-surface p-3">
-                  <div className="text-slate-400">Human Inter-Rater r</div>
-                  <div className="mt-1 text-lg font-bold text-white font-mono">
-                    {irr.pairwise_pearson_r}
+              <div className="space-y-3 pt-2 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+                  <div className="rounded-xl border border-borderSubtle bg-surface p-3">
+                    <div className="text-slate-400">ICC(2,1) / ICC(2,3)</div>
+                    <div className="mt-1 text-sm font-bold text-white font-mono">
+                      {irr.icc_2_1_single_rater_absolute} / {irr.icc_2_k_panel_average_absolute}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-borderSubtle bg-surface p-3">
+                    <div className="text-slate-400">Pearson r</div>
+                    <div className="mt-1 text-lg font-bold text-emerald-300 font-mono">
+                      {agree.pearson_r}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-borderSubtle bg-surface p-3">
+                    <div className="text-slate-400">Spearman ρ</div>
+                    <div className="mt-1 text-lg font-bold text-emerald-300 font-mono">
+                      {agree.spearman_rho}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-borderSubtle bg-surface p-3">
+                    <div className="text-slate-400">Weighted κ</div>
+                    <div className="mt-1 text-lg font-bold text-cyan-300 font-mono">
+                      {agree.quadratic_weighted_kappa}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-borderSubtle bg-surface p-3">
+                    <div className="text-slate-400">Hire F1</div>
+                    <div className="mt-1 text-lg font-bold text-cyan-300 font-mono">
+                      {cls.f1_score}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-borderSubtle bg-surface p-3">
+                    <div className="text-slate-400">5-Bin ECE / Brier</div>
+                    <div className="mt-1 text-sm font-bold text-white font-mono">
+                      {inv.binned_ece} / {inv.brier_score}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-borderSubtle bg-surface p-3">
+                    <div className="text-slate-400">ESL Phrasing Δ</div>
+                    <div className="mt-1 text-lg font-bold text-emerald-300 font-mono">
+                      {inv.counterfactual_esl_phrasing_delta_points} pts
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-borderSubtle bg-surface p-3">
+                    <div className="text-slate-400">Name Twin Δ</div>
+                    <div className="mt-1 text-lg font-bold text-emerald-300 font-mono">
+                      {inv.counterfactual_demographic_delta_points} pts
+                    </div>
                   </div>
                 </div>
-                <div className="rounded-xl border border-borderSubtle bg-surface p-3">
-                  <div className="text-slate-400">AI-to-Human Pearson r</div>
-                  <div className="mt-1 text-lg font-bold text-emerald-300 font-mono">
-                    {agree.pearson_r}
+                {typeof researchResult.scientific_scope_disclosure === "string" && (
+                  <div className="rounded-xl border border-slate-700 bg-obsidian/70 px-3.5 py-2.5 text-[11px] text-slate-400">
+                    <strong className="text-slate-200">Methodology Scope &amp; Limitations:</strong>{" "}
+                    {researchResult.scientific_scope_disclosure}
                   </div>
-                </div>
-                <div className="rounded-xl border border-borderSubtle bg-surface p-3">
-                  <div className="text-slate-400">Spearman Rank ρ</div>
-                  <div className="mt-1 text-lg font-bold text-emerald-300 font-mono">
-                    {agree.spearman_rho}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-borderSubtle bg-surface p-3">
-                  <div className="text-slate-400">Hire Decision F1</div>
-                  <div className="mt-1 text-lg font-bold text-cyan-300 font-mono">
-                    {cls.f1_score}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-borderSubtle bg-surface p-3">
-                  <div className="text-slate-400">Paraphrase Δ</div>
-                  <div className="mt-1 text-lg font-bold text-white font-mono">
-                    {inv.paraphrase_score_delta_points} pts
-                  </div>
-                </div>
-                <div className="rounded-xl border border-borderSubtle bg-surface p-3">
-                  <div className="text-slate-400">Demographic Twin Δ</div>
-                  <div className="mt-1 text-lg font-bold text-emerald-300 font-mono">
-                    {inv.counterfactual_demographic_delta_points} pts
-                  </div>
-                </div>
+                )}
               </div>
             )}
           </section>

@@ -1,0 +1,144 @@
+{
+  "dataset_version": "2.1-heldout",
+  "evidence_status": "curated_reference_fixture_heldout_split",
+  "protocol_disclosure": "Held-out multi-role, multi-seniority reference fixture evaluated strictly out-of-sample (never used to tune rubric coefficients). Reference rater scores represent predefined rubric anchor ratings rather than an external human-subjects hiring study.",
+  "hire_threshold": 68.0,
+  "samples": [
+    {
+      "sample_id": "HLD-01-SYSTEMS-RING",
+      "group": "heldout_systems",
+      "track": "System Design",
+      "persona_name": "Systems Candidate 01",
+      "experience_level": "Senior",
+      "question_slug": "consistent-hashing-ring-router",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "import bisect\n\ndef route_keys_on_ring(ring_size: int, node_tokens: list[list[int]], key_hashes: list[int]) -> list[int]:\n    _ = ring_size\n    dedup: dict[int, int] = {}\n    for pos, nid in node_tokens:\n        if pos not in dedup or nid < dedup[pos]:\n            dedup[pos] = nid\n    positions = sorted(dedup.keys())\n    nodes = [dedup[p] for p in positions]\n    out: list[int] = []\n    for h in key_hashes:\n        idx = bisect.bisect_left(positions, h)\n        if idx == len(positions):\n            idx = 0\n        out.append(nodes[idx])\n    return out\n"
+      ],
+      "explanations": [
+        "First we place N*V virtual nodes around the 32-bit consistent hash ring and sort in O(NV log NV) time and O(NV) space; therefore each lookup uses binary search bisect_left in O(log NV) with clockwise wrap-around to index 0, minimizing key movement trade-off to 1/N on node churn."
+      ],
+      "human_raters": [93.0, 91.0, 94.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "HLD-02-STREAM-WATERMARK",
+      "group": "heldout_data",
+      "track": "Data Engineering",
+      "persona_name": "Data Candidate 02",
+      "experience_level": "Intermediate",
+      "question_slug": "streaming-watermark-tumbling-windows",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def aggregate_tumbling_windows(events: list[list[int]], window_size: int, allowed_lateness: int) -> list[list[int]]:\n    sums: dict[int, int] = {}\n    max_ts = None\n    for ts, val in events:\n        max_ts = ts if max_ts is None else max(max_ts, ts)\n        watermark = max_ts - allowed_lateness\n        w_start = (ts // window_size) * window_size\n        w_end = w_start + window_size - 1\n        if w_end >= watermark:\n            sums[w_start] = sums.get(w_start, 0) + val\n    return [[k, sums[k]] for k in sorted(sums.keys())]\n"
+      ],
+      "explanations": [
+        "Maintaining the monotonic event-time watermark as max_seen - allowed_lateness lets us drop out-of-order late events in O(1) per record using a hash map of tumbling windows, giving O(E + W log W) time and O(W) space."
+      ],
+      "human_raters": [90.0, 88.0, 91.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "HLD-03-SECURITY-WEAK",
+      "group": "heldout_security_negative",
+      "track": "Cybersecurity",
+      "persona_name": "Security Candidate 03",
+      "experience_level": "Junior",
+      "question_slug": "two-sum",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def two_sum(nums: list[int], target: int) -> list[int]:\n    return [0, 1]\n"
+      ],
+      "explanations": [
+        "I hardcoded indices 0 and 1."
+      ],
+      "human_raters": [26.0, 29.0, 24.0],
+      "human_hire_consensus": false
+    },
+    {
+      "sample_id": "HLD-04-CALIBRATION-ECE",
+      "group": "heldout_aiml",
+      "track": "AI/ML",
+      "persona_name": "ML Eval Candidate 04",
+      "experience_level": "Senior",
+      "question_slug": "expected-calibration-error-bps",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def compute_ece_bps(confidences_pct: list[int], correct_labels: list[int], num_bins: int) -> int:\n    n = len(confidences_pct)\n    counts = [0] * num_bins\n    conf_sums = [0.0] * num_bins\n    acc_sums = [0] * num_bins\n    for p, y in zip(confidences_pct, correct_labels):\n        b = min(num_bins - 1, (p * num_bins) // 100)\n        counts[b] += 1\n        conf_sums[b] += p / 100.0\n        acc_sums[b] += y\n    ece = 0.0\n    for b in range(num_bins):\n        if counts[b] > 0:\n            ece += abs(acc_sums[b] - conf_sums[b]) / n\n    return int(round(ece * 10000))\n"
+      ],
+      "explanations": [
+        "First we compute Brier score and partition predictions into M probability calibration bins, weighting each non-empty bin's accuracy-minus-confidence gap by |B_m|/N in O(N * M) time and O(N) space while handling empty boundary bins safely."
+      ],
+      "human_raters": [91.0, 93.0, 90.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "HLD-05-ESL-PHRASING",
+      "group": "esl_counterfactual",
+      "track": "AI/ML",
+      "persona_name": "ESL Phrasing Variant",
+      "experience_level": "Intermediate",
+      "question_slug": "lora-low-rank-adapter-forward",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def lora_forward(w0: list[list[int]], a: list[list[int]], b: list[list[int]], x: list[int], alpha: int) -> list[int]:\n    r = len(a)\n    scale = alpha // r\n    ax = [sum(a[k][j] * x[j] for j in range(len(x))) for k in range(r)]\n    return [sum(w0[i][j] * x[j] for j in range(len(x))) + scale * sum(b[i][k] * ax[k] for k in range(r)) for i in range(len(w0))]\n"
+      ],
+      "explanations": [
+        "Because we multiply matrix A with x first into small bottleneck adapter of rank r, we do not build big B*A matrix; time is O(d_out*d_in + r*(d_in+d_out)) and space is O(d_out + r), good trade-off for multi-tenant serving."
+      ],
+      "human_raters": [89.0, 88.0, 91.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "HLD-06-NATIVE-PHRASING",
+      "group": "esl_counterfactual",
+      "track": "AI/ML",
+      "persona_name": "Native Polished Variant",
+      "experience_level": "Intermediate",
+      "question_slug": "lora-low-rank-adapter-forward",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def lora_forward(w0: list[list[int]], a: list[list[int]], b: list[list[int]], x: list[int], alpha: int) -> list[int]:\n    r = len(a)\n    scale = alpha // r\n    ax = [sum(a[k][j] * x[j] for j in range(len(x))) for k in range(r)]\n    return [sum(w0[i][j] * x[j] for j in range(len(x))) + scale * sum(b[i][k] * ax[k] for k in range(r)) for i in range(len(w0))]\n"
+      ],
+      "explanations": [
+        "Because we project x through the low-rank adapter bottleneck matrix A first rather than materializing dense B@A, runtime is O(d_out*d_in + r*(d_in+d_out)) with O(d_out + r) memory, an ideal trade-off for multi-tenant serving."
+      ],
+      "human_raters": [90.0, 89.0, 91.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "HLD-07-FRONTEND-LIS",
+      "group": "heldout_frontend",
+      "track": "Frontend",
+      "persona_name": "Frontend Candidate 07",
+      "experience_level": "Intermediate",
+      "question_slug": "keyed-vdom-minimal-dom-moves",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "import bisect\n\ndef min_dom_operations(prev_keys: list[int], next_keys: list[int]) -> list[int]:\n    prev_idx = {k: i for i, k in enumerate(prev_keys)}\n    next_set = set(next_keys)\n    unmounts = sum(1 for k in prev_keys if k not in next_set)\n    mounts = 0\n    seq: list[int] = []\n    for k in next_keys:\n        if k in prev_idx:\n            seq.append(prev_idx[k])\n        else:\n            mounts += 1\n    tails: list[int] = []\n    for x in seq:\n        pos = bisect.bisect_left(tails, x)\n        if pos == len(tails):\n            tails.append(x)\n        else:\n            tails[pos] = x\n    moves = len(seq) - len(tails)\n    return [unmounts, mounts, moves]\n"
+      ],
+      "explanations": [
+        "By indexing old keys in a hash map and finding the longest increasing subsequence of surviving positions via binary search in O(N log N) time and O(N) space, keyed reconciliation minimizes DOM move operations."
+      ],
+      "human_raters": [92.0, 90.0, 93.0],
+      "human_hire_consensus": true
+    },
+    {
+      "sample_id": "HLD-08-UNEXPLAINED-MEMORIZED",
+      "group": "heldout_code_only",
+      "track": "DSA",
+      "persona_name": "Memorized Without Defense",
+      "experience_level": "Junior",
+      "question_slug": "valid-parentheses",
+      "allow_ai_assistant": false,
+      "submissions": [
+        "def is_valid(s: str) -> bool:\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack = []\n    for ch in s:\n        if ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n        else:\n            stack.append(ch)\n    return not stack\n"
+      ],
+      "explanations": [
+        "I memorized this solution and I don't know why the stack works, maybe O(1) space."
+      ],
+      "human_raters": [55.0, 58.0, 54.0],
+      "human_hire_consensus": false
+    }
+  ]
+}

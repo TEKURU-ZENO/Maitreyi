@@ -1,0 +1,66 @@
+{
+  "benchmark_version": "1.0",
+  "description": "Manually annotated unseen job descriptions across AI/ML, Distributed Backend, Streaming Data Engineering, Cybersecurity, and Frontend for validating JD competency extraction, seniority inference, and semantic question coverage.",
+  "cases": [
+    {
+      "case_id": "JD-BENCH-01-STAFF-LLM",
+      "title": "Staff LLM Post-Training & Serving Architect",
+      "raw_jd_text": "We are hiring a Staff ML Engineer (6+ years) to architect causal self-attention kernels, parameter-efficient LoRA adapters, and paged KV-cache eviction policies for multi-tenant serving. Build probability calibration and Brier/ECE evaluation pipelines. Nice to have: Hybrid RAG Reciprocal Rank Fusion.",
+      "expected_role": "AI/ML",
+      "expected_seniority": "Senior",
+      "expected_mandatory_competency_ids": [
+        "comp_transformers_attention",
+        "comp_lora_peft",
+        "comp_llm_serving_kv",
+        "comp_model_eval_calibration"
+      ],
+      "expected_question_prefixes": ["AIML-"]
+    },
+    {
+      "case_id": "JD-BENCH-02-SENIOR-DISTRIBUTED",
+      "title": "Senior Distributed Storage & API Platform Engineer",
+      "raw_jd_text": "Lead Backend Engineer with 5+ years designing consistent hash rings with virtual nodes, shard rebalancing, and multi-tenant token bucket rate limiters with backpressure in FastAPI/gRPC. Preferred: LRU operating system page caching.",
+      "expected_role": "Backend",
+      "expected_seniority": "Senior",
+      "expected_mandatory_competency_ids": [
+        "comp_distributed_systems",
+        "comp_api_resilience_ratelimit"
+      ],
+      "expected_question_prefixes": ["SYS-"]
+    },
+    {
+      "case_id": "JD-BENCH-03-DATA-STREAMING",
+      "title": "Event-Time Data & Analytics Engineer",
+      "raw_jd_text": "Build out-of-order streaming pipelines in Flink/Kafka using event-time watermarks and tumbling window aggregations, alongside PostgreSQL analytical window functions and OLAP queries.",
+      "expected_role": "Data Engineering",
+      "expected_seniority": "Intermediate",
+      "expected_mandatory_competency_ids": [
+        "comp_stream_watermarks",
+        "comp_sql_analytics"
+      ],
+      "expected_question_prefixes": ["DE-", "SQL-"]
+    },
+    {
+      "case_id": "JD-BENCH-04-SECURITY-NETWORK",
+      "title": "Junior Security & Edge Routing Engineer",
+      "raw_jd_text": "Junior engineer (1-2 years) implementing anti-replay nonce/HMAC sliding windows, OWASP sandbox isolation, and CIDR longest-prefix packet routing tables.",
+      "expected_role": "Cybersecurity",
+      "expected_seniority": "Junior",
+      "expected_mandatory_competency_ids": [
+        "comp_network_security"
+      ],
+      "expected_question_prefixes": ["SEC-", "NET-"]
+    },
+    {
+      "case_id": "JD-BENCH-05-FRONTEND-RUNTIME",
+      "title": "Frontend Runtime & Rendering Engineer",
+      "raw_jd_text": "Develop TypeScript and React rendering primitives, optimizing keyed Virtual DOM reconciliation diffing and browser UI state batching.",
+      "expected_role": "Frontend",
+      "expected_seniority": "Intermediate",
+      "expected_mandatory_competency_ids": [
+        "comp_frontend_vdom"
+      ],
+      "expected_question_prefixes": ["FE-"]
+    }
+  ]
+}

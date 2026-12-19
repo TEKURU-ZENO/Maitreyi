@@ -3,7 +3,7 @@ import hashlib
 import secrets
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -465,20 +465,44 @@ def issue_websocket_ticket(db: Session, user: User, interview_id: str) -> WebSoc
 
 
 def consume_websocket_ticket(db: Session, raw_ticket: str, interview_id: str) -> User:
-    row = db.scalar(
-        select(AuthActionToken).where(
-            AuthActionToken.token_hash == _sha256(raw_ticket),
-            AuthActionToken.purpose == f"ws_ticket:{interview_id}",
-        )
-    )
+    """
+    Atomically consumes a single-use WebSocket ticket using a conditional SQL UPDATE
+    (`WHERE consumed_at IS NULL AND expires_at >= now`) so concurrent connection races
+    can never double-spend the same ticket.
+    """
+    hashed = _sha256(raw_ticket)
+    purpose = f"ws_ticket:{interview_id}"
     now = utc_now()
-    if row is None or row.consumed_at is not None or _as_utc(row.expires_at) < now:
+
+    stmt = (
+        update(AuthActionToken)
+        .where(
+            AuthActionToken.token_hash == hashed,
+            AuthActionToken.purpose == purpose,
+            AuthActionToken.consumed_at.is_(None),
+            AuthActionToken.expires_at >= now,
+        )
+        .values(consumed_at=now)
+    )
+    result = db.execute(stmt)
+    db.commit()
+    if (result.rowcount or 0) != 1:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid, expired, or already-consumed WebSocket ticket.",
         )
-    row.consumed_at = now
-    db.commit()
+
+    row = db.scalar(
+        select(AuthActionToken).where(
+            AuthActionToken.token_hash == hashed,
+            AuthActionToken.purpose == purpose,
+        )
+    )
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid WebSocket ticket.",
+        )
     user = db.scalar(select(User).where(User.id == row.user_id))
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User inactive.")

@@ -105,8 +105,10 @@ def test_30_problem_bank_founder_demo_bootstrap_and_reset(client: TestClient) ->
     assert rep_c["payload"]["summary"]["overall_score"] > rep_a["payload"]["summary"]["overall_score"]
     assert "integrity_summary" in rep_a["payload"]
 
-    # Verify reset cleanly rebuilds state
-    rst = client.post("/api/v1/demo/reset")
+    # Verify unauthenticated reset is blocked (401) while demo_sandbox token reset cleanly rebuilds state
+    unauth_rst = client.post("/api/v1/demo/reset")
+    assert unauth_rst.status_code == 401
+    rst = client.post("/api/v1/demo/reset", headers=demo_headers)
     assert rst.status_code == 201
     assert rst.json()["showcase_sessions"]["live_aiml_interview_id"]
 
@@ -247,12 +249,18 @@ def test_multi_rater_human_agreement_fairness_and_calibration_research_study(
     assert res.status_code == 200
     study = res.json()
 
-    assert study["samples_evaluated"] == 12
+    assert study["samples_evaluated"] == 20
+    assert study["dev_samples_count"] == 12
+    assert study["heldout_samples_count"] == 8
     assert study["inter_rater_reliability"]["pairwise_pearson_r"] >= 0.95
+    assert study["inter_rater_reliability"]["icc_2_1_single_rater_absolute"] >= 0.90
     assert study["ai_to_human_agreement"]["pearson_r"] >= 0.85
     assert study["ai_to_human_agreement"]["spearman_rho"] >= 0.85
+    assert study["split_breakdown"]["heldout_validation_split"]["pearson_r"] >= 0.85
     assert study["classification_error_analysis"]["f1_score"] >= 0.85
     assert study["invariance_and_calibration"]["counterfactual_demographic_delta_points"] == 0.0
+    assert study["invariance_and_calibration"]["counterfactual_esl_phrasing_delta_points"] <= 4.0
+    assert study["evidence_discipline"]["unassisted_ai_fluency_marked_not_observed"] is True
     assert study["archetype_separation"]["verified"] is True
 
 

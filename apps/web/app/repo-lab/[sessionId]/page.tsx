@@ -97,11 +97,14 @@ export default function RepoLabWorkspacePage() {
   }, [user, params?.sessionId, openFile, refreshGit]);
 
   async function handleSaveFile() {
-    if (!params?.sessionId || !activeFile) return;
+    if (!params?.sessionId || !activeFile || activeFile.startsWith("tests/")) return;
     setSaving(true);
+    setError(null);
     try {
       await api.repoWorkspaces.saveFile(params.sessionId, activeFile, content);
       await refreshGit();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to save file.");
     } finally {
       setSaving(false);
     }
@@ -110,13 +113,16 @@ export default function RepoLabWorkspacePage() {
   async function handleRunPytest() {
     if (!params?.sessionId) return;
     setRunningTests(true);
+    setError(null);
     try {
-      if (activeFile) {
+      if (activeFile && !activeFile.startsWith("tests/")) {
         await api.repoWorkspaces.saveFile(params.sessionId, activeFile, content);
       }
       const res = await api.repoWorkspaces.runTests(params.sessionId);
       setTestResult(res);
       await refreshGit();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to run tests.");
     } finally {
       setRunningTests(false);
     }

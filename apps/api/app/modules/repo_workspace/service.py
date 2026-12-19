@@ -1,18 +1,22 @@
+from datetime import timedelta, timezone
 import difflib
-import os
+import hashlib
 from pathlib import Path
-import re
+import shutil
 import subprocess
-import sys
 from typing import Any, Literal
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.integrations.llm.client import call_structured_llm, sanitize_untrusted_text
+from app.infrastructure.database.base import utc_now
+from app.integrations.llm.client import (
+    call_structured_llm_with_meta,
+    sanitize_untrusted_text,
+)
 from app.modules.auth.models import User
 from app.modules.execution.security_guard import (
     SandboxSecurityViolation,
@@ -22,6 +26,7 @@ from app.modules.repo_workspace.models import (
     RepoAgentAction,
     RepoWorkspaceSession,
 )
+from app.modules.repo_workspace.sandbox_runner import execute_isolated_repo_pytest
 from app.modules.repo_workspace.templates import REPO_TASK_TEMPLATES
 
 
@@ -46,6 +51,16 @@ class RepoAgentProposalRequest(BaseModel):
 
 class RepoAgentDecisionRequest(BaseModel):
     action: Literal["ACCEPT", "REJECT", "ROLLBACK"]
+    expected_file_sha256: str | None = None
+
+
+class RepoPatchLLMOutput(BaseModel):
+    plan_markdown: str = Field(..., min_length=5)
+    proposed_content: str = Field(..., min_length=1)
+
+
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _run_git(workspace_dir: Path, args: list[str]) -> str:
@@ -60,6 +75,16 @@ def _run_git(workspace_dir: Path, args: list[str]) -> str:
     return (completed.stdout or completed.stderr or "").strip()
 
 
+def _assert_writable_non_test_path(rel_path: str) -> str:
+    cleaned = rel_path.replace("\\", "/").lstrip("/")
+    if cleaned == "tests" or cleaned.startswith("tests/"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Test suite files under 'tests/' are server-trusted and read-only.",
+        )
+    return cleaned
+
+
 def _resolve_safe_file(workspace_dir: Path, rel_path: str) -> Path:
     cleaned = rel_path.replace("\\", "/").lstrip("/")
     if not cleaned or ".." in cleaned.split("/") or cleaned.startswith(".git"):
@@ -67,17 +92,54 @@ def _resolve_safe_file(workspace_dir: Path, rel_path: str) -> Path:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or restricted repository file path.",
         )
-    target = (workspace_dir / cleaned).resolve()
+    raw_candidate = workspace_dir / cleaned
+    # Reject symlinks anywhere along the path before resolving
+    cur = workspace_dir
+    for segment in cleaned.split("/"):
+        cur = cur / segment
+        if cur.is_symlink():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Symbolic links are prohibited inside repository workspaces.",
+            )
+    target = raw_candidate.resolve()
     root_resolved = workspace_dir.resolve()
     if not str(target).startswith(str(root_resolved)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Path traversal blocked.")
     return target
 
 
+def _enforce_workspace_quotas(workspace_dir: Path, incoming_path: Path, incoming_bytes: int) -> None:
+    settings = get_settings()
+    file_count = 0
+    total_bytes = 0
+    for p in workspace_dir.rglob("*"):
+        if ".git" in p.parts or "__pycache__" in p.parts or ".pytest_cache" in p.parts:
+            continue
+        if p.is_symlink():
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Symbolic link prohibited.")
+        if p.is_file():
+            if p.resolve() == incoming_path.resolve():
+                continue
+            file_count += 1
+            total_bytes += p.stat().st_size
+
+    if file_count + 1 > settings.repo_workspace_max_files:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Workspace file quota exceeded (max {settings.repo_workspace_max_files} files).",
+        )
+    if total_bytes + incoming_bytes > settings.repo_workspace_max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Workspace storage quota exceeded (max {settings.repo_workspace_max_bytes} bytes).",
+        )
+
+
 def _list_repo_files(workspace_dir: Path) -> list[str]:
     files: list[str] = []
     for p in sorted(workspace_dir.rglob("*")):
-        if p.is_dir():
+        if p.is_dir() or p.is_symlink():
             continue
         rel = p.relative_to(workspace_dir).as_posix()
         if rel.startswith(".git/") or "__pycache__" in rel or ".pytest_cache" in rel:
@@ -96,6 +158,68 @@ def _count_changed_lines(old_text: str, new_text: str) -> int:
     )
 
 
+def _extract_added_nonempty_lines(old_text: str, new_text: str) -> list[str]:
+    diff = list(difflib.unified_diff(old_text.splitlines(), new_text.splitlines(), lineterm=""))
+    return [
+        ln[1:].strip()
+        for ln in diff
+        if ln.startswith("+") and not ln.startswith("+++") and ln[1:].strip()
+    ]
+
+
+def _recompute_patch_survival_provenance(
+    db: Session,
+    row: RepoWorkspaceSession,
+    ws_dir: Path,
+    base_prov: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Computes patch-level surviving AI line attribution across active workspace files
+    and labels it explicitly as an estimate (`patch_diff_survival_estimate`).
+    """
+    accepted_actions = list(
+        db.scalars(
+            select(RepoAgentAction).where(
+                RepoAgentAction.session_id == row.id,
+                RepoAgentAction.decision == "ACCEPTED",
+            )
+        ).all()
+    )
+    surviving_agent_lines = 0
+    patch_records: list[dict[str, Any]] = []
+    for act in accepted_actions:
+        added_lines = _extract_added_nonempty_lines(act.previous_content, act.proposed_content)
+        fp = ws_dir / act.target_file
+        current_lines = {ln.strip() for ln in fp.read_text(encoding="utf-8").splitlines() if ln.strip()} if fp.exists() else set()
+        survived = sum(1 for ln in added_lines if ln in current_lines)
+        surviving_agent_lines += survived
+        patch_records.append(
+            {
+                "action_id": act.id,
+                "target_file": act.target_file,
+                "base_file_sha256": act.base_file_sha256,
+                "proposed_file_sha256": act.proposed_file_sha256,
+                "added_lines": len(added_lines),
+                "surviving_lines": survived,
+            }
+        )
+
+    cand_lines = int(base_prov.get("candidate_lines_changed", 0))
+    agent_lines = int(base_prov.get("agent_lines_changed", 0))
+    denom = max(1, cand_lines + max(agent_lines, surviving_agent_lines))
+    ratio = round(max(agent_lines, surviving_agent_lines) / denom, 3) if (agent_lines or surviving_agent_lines) else 0.0
+
+    base_prov["surviving_agent_lines"] = surviving_agent_lines
+    base_prov["ai_contribution_ratio"] = ratio
+    base_prov["estimated_ai_contribution_ratio"] = ratio
+    base_prov["attribution_method"] = "patch_diff_survival_estimate"
+    base_prov["attribution_disclaimer"] = (
+        "Estimated from accepted AI patch diffs and surviving non-empty lines alongside candidate edits."
+    )
+    base_prov["accepted_patch_provenance"] = patch_records[-15:]
+    return base_prov
+
+
 def list_repo_templates() -> list[dict[str, Any]]:
     return [
         {
@@ -110,6 +234,29 @@ def list_repo_templates() -> list[dict[str, Any]]:
     ]
 
 
+def cleanup_expired_repo_workspaces(db: Session) -> dict[str, int]:
+    """Purges expired on-disk workspace directories according to `repo_workspace_ttl_hours`."""
+    settings = get_settings()
+    cutoff = utc_now() - timedelta(hours=max(1, settings.repo_workspace_ttl_hours))
+    rows = list(
+        db.scalars(
+            select(RepoWorkspaceSession).where(RepoWorkspaceSession.status.in_(["ACTIVE", "PASSED"]))
+        ).all()
+    )
+    cleaned = 0
+    for r in rows:
+        created = r.created_at if r.created_at.tzinfo else r.created_at.replace(tzinfo=timezone.utc)
+        if created < cutoff:
+            p = Path(r.workspace_path)
+            if p.exists():
+                shutil.rmtree(p, ignore_errors=True)
+            r.status = "EXPIRED_CLEANED"
+            cleaned += 1
+    if cleaned:
+        db.commit()
+    return {"expired_workspaces_cleaned": cleaned}
+
+
 def _serialize_repo_session(session_row: RepoWorkspaceSession, workspace_dir: Path) -> dict[str, Any]:
     return {
         "id": session_row.id,
@@ -120,6 +267,7 @@ def _serialize_repo_session(session_row: RepoWorkspaceSession, workspace_dir: Pa
         "initial_commit_sha": session_row.initial_commit_sha,
         "latest_commit_sha": session_row.latest_commit_sha,
         "files": _list_repo_files(workspace_dir) if workspace_dir.exists() else [],
+        "read_only_paths": ["tests/"],
         "latest_test_summary": session_row.latest_test_summary or {},
         "provenance_summary": session_row.provenance_summary or {},
         "created_at": session_row.created_at.isoformat(),
@@ -139,6 +287,20 @@ def create_repo_workspace_session(
         )
 
     settings = get_settings()
+    cleanup_expired_repo_workspaces(db)
+
+    active_count = db.scalar(
+        select(func.count(RepoWorkspaceSession.id)).where(
+            RepoWorkspaceSession.user_id == user.id,
+            RepoWorkspaceSession.status == "ACTIVE",
+        )
+    ) or 0
+    if active_count >= settings.repo_workspace_max_active_per_user:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Active repository workspace quota reached ({settings.repo_workspace_max_active_per_user}).",
+        )
+
     session_row = RepoWorkspaceSession(
         user_id=user.id,
         interview_id=payload.interview_id,
@@ -149,11 +311,15 @@ def create_repo_workspace_session(
         provenance_summary={
             "candidate_lines_changed": 0,
             "agent_lines_changed": 0,
+            "surviving_agent_lines": 0,
             "candidate_commits": 0,
             "agent_patches_accepted": 0,
             "agent_patches_rejected": 0,
             "agent_rollbacks": 0,
             "ai_contribution_ratio": 0.0,
+            "estimated_ai_contribution_ratio": 0.0,
+            "attribution_method": "patch_diff_survival_estimate",
+            "accepted_patch_provenance": [],
         },
     )
     db.add(session_row)
@@ -166,7 +332,6 @@ def create_repo_workspace_session(
         fp.parent.mkdir(parents=True, exist_ok=True)
         fp.write_text(content, encoding="utf-8")
 
-    # Initialize isolated Git repository with local unsigned commit config
     _run_git(ws_dir, ["init", "-b", "main"])
     _run_git(ws_dir, ["config", "user.name", "MAITREYI Workspace"])
     _run_git(ws_dir, ["config", "user.email", "workspace@maitreyi.local"])
@@ -193,12 +358,19 @@ def _get_owned_repo_session(db: Session, user: User, session_id: str) -> tuple[R
     return row, ws_dir
 
 
-def read_repo_file(db: Session, user: User, session_id: str, rel_path: str) -> dict[str, str]:
+def read_repo_file(db: Session, user: User, session_id: str, rel_path: str) -> dict[str, Any]:
     _, ws_dir = _get_owned_repo_session(db, user, session_id)
     fp = _resolve_safe_file(ws_dir, rel_path)
     if not fp.exists() or not fp.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File '{rel_path}' not found.")
-    return {"path": rel_path, "content": fp.read_text(encoding="utf-8")}
+    content = fp.read_text(encoding="utf-8")
+    cleaned = rel_path.replace("\\", "/").lstrip("/")
+    return {
+        "path": rel_path,
+        "content": content,
+        "sha256": _sha256_text(content),
+        "read_only": cleaned == "tests" or cleaned.startswith("tests/"),
+    }
 
 
 def save_candidate_repo_file(
@@ -208,6 +380,8 @@ def save_candidate_repo_file(
     payload: UpdateRepoFileRequest,
 ) -> dict[str, Any]:
     row, ws_dir = _get_owned_repo_session(db, user, session_id)
+    _assert_writable_non_test_path(payload.path)
+
     if payload.path.endswith(".py"):
         try:
             inspect_candidate_source_security("python", payload.content)
@@ -215,6 +389,8 @@ def save_candidate_repo_file(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     fp = _resolve_safe_file(ws_dir, payload.path)
+    _enforce_workspace_quotas(ws_dir, fp, len(payload.content.encode("utf-8")))
+
     old_text = fp.read_text(encoding="utf-8") if fp.exists() else ""
     fp.parent.mkdir(parents=True, exist_ok=True)
     fp.write_text(payload.content, encoding="utf-8")
@@ -222,20 +398,26 @@ def save_candidate_repo_file(
     delta = _count_changed_lines(old_text, payload.content)
     prov = dict(row.provenance_summary or {})
     prov["candidate_lines_changed"] = int(prov.get("candidate_lines_changed", 0)) + delta
-    total_lines = max(1, int(prov["candidate_lines_changed"]) + int(prov.get("agent_lines_changed", 0)))
-    prov["ai_contribution_ratio"] = round(int(prov.get("agent_lines_changed", 0)) / total_lines, 3)
+    prov = _recompute_patch_survival_provenance(db, row, ws_dir, prov)
     row.provenance_summary = prov
     db.commit()
-    return {"path": payload.path, "lines_changed": delta, "provenance_summary": prov}
+    return {
+        "path": payload.path,
+        "sha256": _sha256_text(payload.content),
+        "lines_changed": delta,
+        "provenance_summary": prov,
+    }
 
 
 def get_repo_git_telemetry(db: Session, user: User, session_id: str) -> dict[str, Any]:
     row, ws_dir = _get_owned_repo_session(db, user, session_id)
     status_out = _run_git(ws_dir, ["status", "--short"])
     diff_out = _run_git(ws_dir, ["diff"])
+    branch_out = _run_git(ws_dir, ["rev-parse", "--abbrev-ref", "HEAD"])
     log_out = _run_git(ws_dir, ["log", "--oneline", "-n", "15"])
     return {
         "session_id": row.id,
+        "branch": branch_out or "main",
         "head_commit": row.latest_commit_sha,
         "status_short": status_out,
         "unified_diff": diff_out,
@@ -264,61 +446,16 @@ def commit_candidate_changes(
 
 
 def run_repo_pytest_suite(db: Session, user: User, session_id: str) -> dict[str, Any]:
-    """Runs pytest inside the isolated repository workspace with stripped host secrets."""
+    """
+    Executes repository pytest inside a disposable container (or clean external staging sandbox in dev/test)
+    with canonical server-trusted `tests/` files restored so test tampering is impossible.
+    """
     row, ws_dir = _get_owned_repo_session(db, user, session_id)
+    tmpl = REPO_TASK_TEMPLATES.get(row.template_slug) or {"files": {}}
+    summary = execute_isolated_repo_pytest(ws_dir=ws_dir, canonical_files=tmpl.get("files", {}))
 
-    for py_file in ws_dir.rglob("*.py"):
-        if ".git" in py_file.parts:
-            continue
-        try:
-            inspect_candidate_source_security("python", py_file.read_text(encoding="utf-8"))
-        except SandboxSecurityViolation as exc:
-            summary = {
-                "verdict": "SECURITY_VIOLATION",
-                "passed": 0,
-                "failed": 1,
-                "output": f"Sandbox security guard blocked {py_file.name}: {exc}",
-            }
-            row.latest_test_summary = summary
-            db.commit()
-            return summary
-
-    safe_keys = ("PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT")
-    env = {k: os.environ[k] for k in safe_keys if k in os.environ}
-    env["PYTHONPATH"] = str(ws_dir)
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env["TEMP"] = str(ws_dir)
-    env["TMP"] = str(ws_dir)
-
-    try:
-        completed = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "--tb=short", "--no-header"],
-            cwd=str(ws_dir),
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=10.0,
-            check=False,
-        )
-        output = ((completed.stdout or "") + "\n" + (completed.stderr or "")).strip()[:12000]
-        m_pass = re.search(r"(\d+)\s+passed", output)
-        m_fail = re.search(r"(\d+)\s+failed", output)
-        passed = int(m_pass.group(1)) if m_pass else 0
-        failed = int(m_fail.group(1)) if m_fail else (0 if completed.returncode == 0 else 1)
-        verdict = "ACCEPTED" if completed.returncode == 0 and passed > 0 else "TESTS_FAILING"
-    except subprocess.TimeoutExpired:
-        passed, failed = 0, 1
-        verdict = "TIME_LIMIT_EXCEEDED"
-        output = "Repository pytest execution exceeded 10.0s timeout."
-
-    summary = {
-        "verdict": verdict,
-        "passed": passed,
-        "failed": failed,
-        "output": output,
-    }
     row.latest_test_summary = summary
-    if verdict == "ACCEPTED":
+    if summary.get("verdict") == "ACCEPTED":
         row.status = "PASSED"
     db.commit()
     return summary
@@ -331,11 +468,15 @@ def propose_repo_agent_patch(
     payload: RepoAgentProposalRequest,
 ) -> dict[str, Any]:
     row, ws_dir = _get_owned_repo_session(db, user, session_id)
+    _assert_writable_non_test_path(payload.target_file)
     fp = _resolve_safe_file(ws_dir, payload.target_file)
     if not fp.exists():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target file not found.")
 
     current_content = fp.read_text(encoding="utf-8")
+    base_sha256 = _sha256_text(current_content)
+    base_commit = _run_git(ws_dir, ["rev-parse", "--short", "HEAD"])
+
     clean_prompt, flagged = sanitize_untrusted_text(payload.prompt)
     if flagged:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Prompt blocked by policy guard.")
@@ -354,7 +495,7 @@ def propose_repo_agent_patch(
             "proposed_content": proposed,
         }
 
-    llm_out = call_structured_llm(
+    llm_out, llm_meta = call_structured_llm_with_meta(
         db=db,
         task_type="repo_agent_patch",
         system_prompt=(
@@ -369,12 +510,12 @@ def propose_repo_agent_patch(
             f"Candidate prompt: {clean_prompt}"
         ),
         fallback_builder=_fallback_repo_agent,
+        response_schema=RepoPatchLLMOutput,
         interview_id=row.interview_id,
         user_id=user.id,
     )
     fb = _fallback_repo_agent()
     proposed_content = str(llm_out.get("proposed_content") or fb["proposed_content"])
-    # Ensure proposed Python stays valid & safe; if local small model emitted partial snippet, fall back cleanly
     if payload.target_file.endswith(".py"):
         try:
             compile(proposed_content, payload.target_file, "exec")
@@ -382,6 +523,7 @@ def propose_repo_agent_patch(
         except Exception:
             proposed_content = fb["proposed_content"]
 
+    proposed_sha256 = _sha256_text(proposed_content)
     diff_text = "".join(
         difflib.unified_diff(
             current_content.splitlines(keepends=True),
@@ -401,6 +543,10 @@ def propose_repo_agent_patch(
         previous_content=current_content,
         unified_diff=diff_text,
         decision="PENDING",
+        base_file_sha256=base_sha256,
+        base_commit_sha=base_commit,
+        proposed_file_sha256=proposed_sha256,
+        ai_attribution=llm_meta.to_dict(),
     )
     db.add(action_row)
     db.commit()
@@ -413,6 +559,10 @@ def propose_repo_agent_patch(
         "plan_markdown": action_row.plan_markdown,
         "unified_diff": action_row.unified_diff,
         "decision": action_row.decision,
+        "base_file_sha256": action_row.base_file_sha256,
+        "base_commit_sha": action_row.base_commit_sha,
+        "proposed_file_sha256": action_row.proposed_file_sha256,
+        "ai_attribution": action_row.ai_attribution,
         "created_at": action_row.created_at.isoformat(),
     }
 
@@ -434,10 +584,29 @@ def decide_repo_agent_patch(
     if act is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent action not found.")
 
+    _assert_writable_non_test_path(act.target_file)
     fp = _resolve_safe_file(ws_dir, act.target_file)
+    current_disk_text = fp.read_text(encoding="utf-8") if fp.exists() else ""
+    current_disk_sha = _sha256_text(current_disk_text)
     prov = dict(row.provenance_summary or {})
 
     if payload.action == "ACCEPT":
+        if act.decision != "PENDING":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Proposal is already '{act.decision}' and cannot be accepted again.",
+            )
+        # Optimistic concurrency guard: reject stale proposals if candidate edited target_file after proposal creation!
+        expected_base = payload.expected_file_sha256 or act.base_file_sha256
+        if expected_base and current_disk_sha != expected_base:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Stale agent proposal: '{act.target_file}' was modified after this patch was generated "
+                    f"(expected base {expected_base[:10]}, found {current_disk_sha[:10]}). Re-generate patch against latest version."
+                ),
+            )
+        _enforce_workspace_quotas(ws_dir, fp, len(act.proposed_content.encode("utf-8")))
         fp.write_text(act.proposed_content, encoding="utf-8")
         delta = _count_changed_lines(act.previous_content, act.proposed_content)
         act.decision = "ACCEPTED"
@@ -447,11 +616,24 @@ def decide_repo_agent_patch(
         _run_git(ws_dir, ["commit", "-m", f"[AI-AGENT] Patch {act.target_file}: {act.prompt[:60]}"])
         row.latest_commit_sha = _run_git(ws_dir, ["rev-parse", "--short", "HEAD"])
     elif payload.action == "REJECT":
+        if act.decision != "PENDING":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Proposal is already '{act.decision}'.",
+            )
         act.decision = "REJECTED"
         prov["agent_patches_rejected"] = int(prov.get("agent_patches_rejected", 0)) + 1
     elif payload.action == "ROLLBACK":
         if act.decision != "ACCEPTED":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only accepted patches can be rolled back.")
+        if act.proposed_file_sha256 and current_disk_sha != act.proposed_file_sha256:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Cannot auto-rollback '{act.target_file}': candidate modified the file after accepting the patch. "
+                    "Commit or revert newer edits first."
+                ),
+            )
         fp.write_text(act.previous_content, encoding="utf-8")
         delta = _count_changed_lines(act.previous_content, act.proposed_content)
         act.decision = "ROLLED_BACK"
@@ -461,17 +643,19 @@ def decide_repo_agent_patch(
         _run_git(ws_dir, ["commit", "-m", f"[ROLLBACK] Revert AI patch on {act.target_file}"])
         row.latest_commit_sha = _run_git(ws_dir, ["rev-parse", "--short", "HEAD"])
 
-    total_lines = max(1, int(prov.get("candidate_lines_changed", 0)) + int(prov.get("agent_lines_changed", 0)))
-    prov["ai_contribution_ratio"] = round(int(prov.get("agent_lines_changed", 0)) / total_lines, 3)
+    prov = _recompute_patch_survival_provenance(db, row, ws_dir, prov)
     row.provenance_summary = prov
     db.commit()
+    active_content = fp.read_text(encoding="utf-8")
     return {
         "action_id": act.id,
         "decision": act.decision,
         "target_file": act.target_file,
-        "active_content": fp.read_text(encoding="utf-8"),
+        "active_content": active_content,
+        "active_file_sha256": _sha256_text(active_content),
         "head_commit": row.latest_commit_sha,
         "provenance_summary": prov,
+        "ai_attribution": act.ai_attribution,
     }
 
 

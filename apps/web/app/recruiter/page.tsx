@@ -114,15 +114,21 @@ export default function RecruiterPlatformPage() {
         <div className="max-w-5xl mx-auto space-y-6">
           <div>
             <div className="text-xs uppercase tracking-widest text-indigo-400 font-semibold">
-              Phase 10.4 · Organization &amp; Assessment Management
+              Phase 7 · Multi-Tenant Organization, RBAC &amp; Independent Review Console
             </div>
             <h1 className="mt-1 text-2xl font-bold text-white">
               MAITREYI Recruiter &amp; Reviewer Console
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Manage hiring organizations, role-calibrated assessment campaigns, candidate invitations, and multi-candidate rubric comparisons.
+              Manage isolated hiring organizations, role-calibrated assessment campaigns, candidate invitations, blind reviewer assignments, and audit exports.
             </p>
           </div>
+
+          {user.email.toLowerCase() === "founder.demo@maitreyi.ai" && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+              <strong>Tenant Isolation Active:</strong> The shared Founder Demo token (`scope=demo_sandbox`) is intentionally isolated from creating or accessing multi-tenant recruiter organizations. Register a standard recruiter account to test organization RBAC and audit exports.
+            </div>
+          )}
 
           {statusMsg && (
             <div className="rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-4 py-3 text-xs text-indigo-200">

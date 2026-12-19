@@ -162,6 +162,11 @@ export default function InterviewScorecardPage() {
                           Archetype: {report.payload.summary.candidate_archetype}
                         </span>
                       )}
+                      {report.payload.ai_attribution?.model_name && (
+                        <span className="text-xs px-2.5 py-0.5 rounded-full border border-cyan-500/40 bg-cyan-500/10 text-cyan-200 font-mono">
+                          Evaluator: {report.payload.ai_attribution.provider} · {report.payload.ai_attribution.model_name}
+                        </span>
+                      )}
                     </div>
                     <h1 className="mt-2 text-2xl font-bold text-white">
                       {report.payload.summary.job_role} ·{" "}
@@ -256,28 +261,65 @@ export default function InterviewScorecardPage() {
                         Separates raw code execution from reasoning, debugging recovery, AI fluency, and architectural defense.
                       </p>
                     </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                       {Object.entries(report.payload.intelligence_dimensions).map(
-                        ([dimKey, val]) => (
-                          <div
-                            key={dimKey}
-                            className="rounded-xl border border-borderSubtle bg-surface/80 p-3.5 space-y-1.5"
-                          >
-                            <div className="text-xs text-slate-300 capitalize font-medium">
-                              {dimKey.replace(/_/g, " ")}
+                        ([dimKey, val]) => {
+                          const evMeta = report.payload.intelligence_evidence?.[dimKey];
+                          const statusLabel = evMeta?.status || (val === null ? "NOT_OBSERVED" : "OBSERVED");
+                          const badgeCls =
+                            statusLabel === "OBSERVED"
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                              : statusLabel === "INFERRED"
+                                ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                                : "border-slate-600 bg-slate-800/80 text-slate-400";
+                          return (
+                            <div
+                              key={dimKey}
+                              className="rounded-xl border border-borderSubtle bg-surface/80 p-3.5 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="text-xs text-slate-200 capitalize font-semibold">
+                                  {dimKey.replace(/_/g, " ")}
+                                </div>
+                                <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${badgeCls}`}>
+                                  {statusLabel.replace("_", " ")}
+                                </span>
+                              </div>
+
+                              {val !== null ? (
+                                <>
+                                  <div className="flex items-baseline justify-between">
+                                    <div className="text-xl font-bold text-cyan-300 font-mono">
+                                      {val}
+                                      <span className="text-xs text-slate-500">/100</span>
+                                    </div>
+                                    {evMeta?.uncertainty_band != null && (
+                                      <span className="text-[10px] font-mono text-slate-400">
+                                        ±{evMeta.uncertainty_band} pts
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="h-1.5 rounded-full bg-obsidian overflow-hidden">
+                                    <div
+                                      className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400"
+                                      style={{ width: `${Math.min(100, Math.max(0, val))}%` }}
+                                    />
+                                  </div>
+                                </>
+                              ) : (
+                                <div className="py-1 text-xs font-mono text-slate-400">
+                                  Not Observed in Session
+                                </div>
+                              )}
+
+                              {evMeta?.what_was_observed?.[0] && (
+                                <p className="text-[11px] text-slate-400 leading-snug">
+                                  {evMeta.what_was_observed[0]}
+                                </p>
+                              )}
                             </div>
-                            <div className="text-xl font-bold text-cyan-300 font-mono">
-                              {val}
-                              <span className="text-xs text-slate-500">/100</span>
-                            </div>
-                            <div className="h-1.5 rounded-full bg-obsidian overflow-hidden">
-                              <div
-                                className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400"
-                                style={{ width: `${Math.min(100, Math.max(0, val))}%` }}
-                              />
-                            </div>
-                          </div>
-                        ),
+                          );
+                        },
                       )}
                     </div>
                   </section>

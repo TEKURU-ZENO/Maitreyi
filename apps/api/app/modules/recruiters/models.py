@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.database.base import Base, TimestampMixin, new_uuid_str
@@ -109,3 +109,37 @@ class ReviewerNote(Base, TimestampMixin):
     )
     recommendation: Mapped[str] = mapped_column(String(32), default="HIRE", nullable=False)
     notes: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class ReviewerAssignment(Base, TimestampMixin):
+    """Independent reviewer assignment with optional AI-score blinding prior to human note submission (Phase 7)."""
+
+    __tablename__ = "reviewer_assignments"
+    __table_args__ = (UniqueConstraint("interview_id", "reviewer_user_id", name="uq_interview_reviewer"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid_str)
+    organization_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    interview_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("interviews.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    reviewer_user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    assigned_by_user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    blind_to_ai_score: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="ASSIGNED", nullable=False)

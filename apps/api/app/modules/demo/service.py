@@ -73,12 +73,16 @@ def bootstrap_founder_demo(db: Session, force_reset: bool = False) -> dict[str, 
         db.commit()
         user = None
 
+    if user is not None and user.role != "candidate":
+        user.role = "candidate"
+        db.commit()
+
     if user is None:
         user = User(
             email=DEMO_EMAIL,
             password_hash=hash_password(DEMO_PASSWORD),
             auth_provider="local_jwt",
-            role="recruiter",
+            role="candidate",
             email_verified=True,
         )
         db.add(user)
@@ -339,10 +343,15 @@ def bootstrap_founder_demo(db: Session, force_reset: bool = False) -> dict[str, 
     else:
         repo_session_id = repo_sess.id
 
-    access_token = create_access_token(subject=user.id, email=user.email)
+    access_token = create_access_token(
+        subject=user.id,
+        email=user.email,
+        token_scope="demo_sandbox",
+    )
     return {
         "access_token": access_token,
         "token_type": "bearer",
+        "demo_isolation_scope": "demo_sandbox",
         "user": build_user_summary(user).model_dump(mode="json"),
         "llm_runtime": get_public_llm_status(),
         "showcase_sessions": showcase_sessions,

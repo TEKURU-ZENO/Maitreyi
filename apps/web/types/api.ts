@@ -254,6 +254,28 @@ export interface AssistantInteractionResponse {
   created_at: string;
 }
 
+export interface IntelligenceDimensionEvidence {
+  status: "OBSERVED" | "INFERRED" | "NOT_OBSERVED";
+  score: number | null;
+  confidence: number;
+  uncertainty_band: number | null;
+  what_was_observed: string[];
+  supporting_sources: string[];
+  what_was_inferred: string[];
+  evidence_that_would_change_score: string;
+}
+
+export interface AIAttributionMetadata {
+  provider?: string;
+  model_name?: string;
+  tier?: string;
+  is_live_neural_llm?: boolean;
+  is_fallback?: boolean;
+  failover_occurred?: boolean;
+  prompt_version?: string;
+  latency_ms?: number;
+}
+
 export interface ReportPayload {
   interview_id: string;
   generated_at: string;
@@ -275,15 +297,25 @@ export interface ReportPayload {
     programming_language: string;
   };
   dimension_scores: Record<string, number>;
-  intelligence_dimensions?: Record<string, number>;
+  intelligence_dimensions?: Record<string, number | null>;
+  intelligence_evidence?: Record<string, IntelligenceDimensionEvidence>;
+  deterministic_metrics?: Record<string, unknown>;
+  model_judgments?: Record<string, unknown>;
+  ai_attribution?: AIAttributionMetadata;
   rubric_weights: Record<string, number>;
   skill_breakdown: Record<string, number>;
   integrity_summary?: {
     policy_disclosure: string;
+    scoring_impact_weight?: number;
     signal_counts: Record<string, number>;
+    signals_by_trust_level?: {
+      UNVERIFIED_CLIENT_TELEMETRY: number;
+      SERVER_AUTHORITATIVE: number;
+    };
     total_signals: number;
     submission_versions_count: number;
     provenance_breakdown: {
+      trust_level?: string;
       independent_submissions: number;
       ai_assisted_submissions: number;
     };

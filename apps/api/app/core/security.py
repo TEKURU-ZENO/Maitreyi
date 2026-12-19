@@ -49,8 +49,9 @@ def create_access_token(
     subject: str,
     email: str,
     expires_delta: timedelta | None = None,
+    token_scope: str = "standard",
 ) -> str:
-    """Issue a Supabase-compatible JWT containing `sub`, `email`, `role`, `iat`, and `exp`."""
+    """Issue a Supabase-compatible JWT containing `sub`, `email`, `role`, `scope`, `iat`, and `exp`."""
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expire = now + (
@@ -63,6 +64,7 @@ def create_access_token(
         "email": email,
         "role": "authenticated",
         "aud": "authenticated",
+        "scope": token_scope,
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }

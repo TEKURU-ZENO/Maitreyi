@@ -40,6 +40,9 @@ class InterviewerDecisionOutput(BaseModel):
     interview_status: str
     active_question_index: int
     evidence_references: list[str] = Field(default_factory=list)
+    followup_quality_score: float = 0.9
+    followup_relevance_score: float = 0.9
+    ai_attribution: dict = Field(default_factory=dict)
     analysis: CandidateResponseAnalysis | None = None
 
 
@@ -167,12 +170,17 @@ def handle_candidate_response(
         recommended_action = "enforce_boundary_and_await_response"
     elif analysis.requested_clarification:
         recommended_action = "move_to_coding"
-    elif analysis.detected_misconceptions:
+    elif analysis.detected_misconceptions or analysis.contradictions_detected or analysis.unsupported_claims:
         recommended_action = "challenge_assumption"
+    elif analysis.silence_or_minimal:
+        recommended_action = "request_elaboration"
     else:
         recommended_action = "await_response"
 
     approved_action = recommended_action
+    probe_quality = 0.95
+    probe_relevance = 0.95
+    turn_attribution = analysis.ai_attribution or {}
 
     if recommended_action == "advance_next_question":
         updated_iv = advance_or_skip_question(db, user, interview.id, skip=False)
@@ -233,6 +241,9 @@ def handle_candidate_response(
         intent = probe.intent
         difficulty = probe.difficulty
         target = probe.reasoning_target
+        probe_quality = probe.quality_score
+        probe_relevance = probe.relevance_score
+        turn_attribution = probe.ai_attribution or turn_attribution
 
     ai_entry = append_transcript_entry(
         db=db,
@@ -248,10 +259,14 @@ def handle_candidate_response(
             "recommended_action": recommended_action,
             "approved_action": approved_action,
             "evidence_references": evidence_refs,
+            "followup_quality_score": probe_quality,
+            "followup_relevance_score": probe_relevance,
+            "ai_attribution": turn_attribution,
             "analysis_summary": {
                 "technical_correctness": analysis.technical_correctness,
                 "completeness": analysis.completeness,
                 "misconceptions": analysis.detected_misconceptions,
+                "contradictions": analysis.contradictions_detected,
                 "concepts": analysis.extracted_concepts,
             },
         },
@@ -281,6 +296,9 @@ def handle_candidate_response(
         interview_status=interview.status,
         active_question_index=interview.active_question_index,
         evidence_references=evidence_refs,
+        followup_quality_score=probe_quality,
+        followup_relevance_score=probe_relevance,
+        ai_attribution=turn_attribution,
         analysis=analysis,
     )
 
@@ -321,6 +339,9 @@ def probe_latest_submission(
             "difficulty": probe.difficulty,
             "reasoning_target": probe.reasoning_target,
             "evidence_references": evidence_refs,
+            "followup_quality_score": probe.quality_score,
+            "followup_relevance_score": probe.relevance_score,
+            "ai_attribution": probe.ai_attribution,
         },
     )
     append_interview_event(
@@ -346,5 +367,8 @@ def probe_latest_submission(
         interview_status=interview.status,
         active_question_index=interview.active_question_index,
         evidence_references=evidence_refs,
+        followup_quality_score=probe.quality_score,
+        followup_relevance_score=probe.relevance_score,
+        ai_attribution=probe.ai_attribution,
         analysis=None,
     )

@@ -164,6 +164,10 @@ def generate_or_get_report(
         },
         "dimension_scores": ev.dimension_scores,
         "intelligence_dimensions": ev.intelligence_dimensions,
+        "intelligence_evidence": ev.intelligence_evidence,
+        "deterministic_metrics": ev.deterministic_metrics,
+        "model_judgments": ev.model_judgments,
+        "ai_attribution": ev.ai_attribution,
         "rubric_weights": ev.rubric_weights,
         "skill_breakdown": skill_breakdown,
         "question_breakdown": question_breakdown,
@@ -182,14 +186,14 @@ def generate_or_get_report(
     if existing is None:
         report = Report(
             interview_id=interview.id,
-            report_version="2.0",
+            report_version="3.0",
             integrity_sha256=digest,
             payload=payload,
         )
         db.add(report)
     else:
         report = existing
-        report.report_version = "2.0"
+        report.report_version = "3.0"
         report.integrity_sha256 = digest
         report.payload = payload
 

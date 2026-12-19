@@ -14,6 +14,22 @@ from app.modules.candidates.models import CandidatePreference, CandidateProfile
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+DEMO_SANDBOX_EMAIL = "founder.demo@maitreyi.ai"
+
+
+def is_demo_sandbox_user(user: User) -> bool:
+    scope = getattr(user, "_token_scope", "standard")
+    return scope == "demo_sandbox" or user.email.lower() == DEMO_SANDBOX_EMAIL
+
+
+def assert_not_demo_sandbox(user: User, action_label: str = "access multi-tenant organization resources") -> None:
+    if is_demo_sandbox_user(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Demo sandbox credentials cannot {action_label}. Sign in with a standard account.",
+        )
+
+
 def authenticate_token_string(token: str, db: Session) -> User:
     try:
         payload = decode_access_token(token)
@@ -25,6 +41,7 @@ def authenticate_token_string(token: str, db: Session) -> User:
 
     user_id = payload.get("sub")
     email = payload.get("email")
+    token_scope = str(payload.get("scope", "standard"))
     if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -33,6 +50,11 @@ def authenticate_token_string(token: str, db: Session) -> User:
 
     user = db.scalar(select(User).where(User.id == str(user_id)))
     if user is None and email:
+        if str(email).lower() == DEMO_SANDBOX_EMAIL or token_scope == "demo_sandbox":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Demo session expired or reset. Re-launch demo bootstrap.",
+            )
         user = User(
             id=str(user_id),
             email=str(email).lower(),
@@ -61,6 +83,7 @@ def authenticate_token_string(token: str, db: Session) -> User:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authenticated user not found or inactive.",
         )
+    user._token_scope = token_scope  # type: ignore[attr-defined]
     return user
 
 

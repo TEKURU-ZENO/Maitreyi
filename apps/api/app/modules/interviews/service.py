@@ -341,18 +341,56 @@ def create_interview(
 
 
 def get_owned_interview(db: Session, user: User, interview_id: str, allow_recruiter: bool = False) -> Interview:
+    from app.modules.auth.dependencies import is_demo_sandbox_user
+    from app.modules.recruiters.models import OrganizationMember, RecruiterAssessment, ReviewerAssignment
+
     interview = db.scalar(select(Interview).where(Interview.id == interview_id))
     if interview is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Interview session not found.",
         )
-    if interview.user_id != user.id and not (allow_recruiter and user.role in {"recruiter", "reviewer", "admin"}):
+    if interview.user_id == user.id:
+        return check_and_enforce_expiration(db, interview)
+
+    # Strict Demo Sandbox Tenant Isolation: demo tokens can NEVER read or mutate non-demo interviews
+    if is_demo_sandbox_user(user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have access to this interview session.",
+            detail="Demo sandbox credentials are isolated and cannot access other candidates' sessions.",
         )
-    return check_and_enforce_expiration(db, interview)
+
+    if allow_recruiter and user.role == "admin":
+        return check_and_enforce_expiration(db, interview)
+
+    if allow_recruiter and user.role in {"recruiter", "reviewer"}:
+        # Must either be a member of the organization owning the assessment OR explicitly assigned as reviewer!
+        has_org_access = False
+        if interview.assessment_id:
+            assessment = db.scalar(
+                select(RecruiterAssessment).where(RecruiterAssessment.id == interview.assessment_id)
+            )
+            if assessment is not None:
+                member = db.scalar(
+                    select(OrganizationMember).where(
+                        OrganizationMember.organization_id == assessment.organization_id,
+                        OrganizationMember.user_id == user.id,
+                    )
+                )
+                has_org_access = member is not None
+        assigned = db.scalar(
+            select(ReviewerAssignment).where(
+                ReviewerAssignment.interview_id == interview.id,
+                ReviewerAssignment.reviewer_user_id == user.id,
+            )
+        )
+        if has_org_access or assigned is not None:
+            return check_and_enforce_expiration(db, interview)
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You do not have access to this interview session.",
+    )
 
 
 def list_candidate_interviews(db: Session, user: User) -> list[InterviewResponse]:
