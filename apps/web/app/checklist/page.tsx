@@ -3,7 +3,8 @@
 import React, { useState } from "react";
 import { CheckCircle2, RotateCcw } from "lucide-react";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
-import { useAuth } from "@/hooks/use-auth";
+import { useRoleGuard } from "@/hooks/use-role-guard";
+import { ADMIN_ROLES } from "@/lib/roles";
 
 interface WorkstreamGroup {
   phase: string;
@@ -144,12 +145,12 @@ const ALL_KEYS = MASTER_PHASES.flatMap((g) =>
 );
 
 export default function MasterChecklistPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, authorized } = useRoleGuard(ADMIN_ROLES);
   const [checked, setChecked] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(ALL_KEYS.map((k) => [k, true])),
   );
 
-  if (loading || !user) return null;
+  if (loading || !authorized || !user) return null;
 
   const totalCount = ALL_KEYS.length;
   const completedCount = ALL_KEYS.filter((k) => checked[k]).length;

@@ -5,20 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FolderGit2, Play } from "lucide-react";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
-import { useAuth } from "@/hooks/use-auth";
+import { useRoleGuard } from "@/hooks/use-role-guard";
+import { CANDIDATE_ROLES } from "@/lib/roles";
 import { api } from "@/lib/api-client";
 
 export default function RepoLabIndexPage() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, authorized } = useRoleGuard(CANDIDATE_ROLES);
   const [templates, setTemplates] = useState<
     Array<{ slug: string; title: string; track: string; difficulty: string; summary: string; file_count: number }>
   >([]);
   const [sessions, setSessions] = useState<Array<Record<string, unknown>>>([]);
-
-  useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
 
   useEffect(() => {
     if (!user) return;
@@ -35,7 +32,7 @@ export default function RepoLabIndexPage() {
     router.push(`/repo-lab/${String(created.id)}`);
   }
 
-  if (loading || !user) return null;
+  if (loading || !authorized || !user) return null;
 
   return (
     <div className="min-h-screen bg-obsidian flex">

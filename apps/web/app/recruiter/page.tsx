@@ -1,16 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Building2, Plus, Send, Users } from "lucide-react";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
 import { useAuth } from "@/hooks/use-auth";
+import { useRoleGuard } from "@/hooks/use-role-guard";
+import { RECRUITER_ROLES } from "@/lib/roles";
 import { api, ApiError } from "@/lib/api-client";
 import type { DifficultyLevel } from "@/types/api";
 
 export default function RecruiterPlatformPage() {
-  const router = useRouter();
-  const { user, loading, refreshUser } = useAuth();
+  const { refreshUser } = useAuth();
+  const { user, loading, authorized } = useRoleGuard(RECRUITER_ROLES);
   const [orgs, setOrgs] = useState<
     Array<{ id: string; name: string; slug: string; plan_tier: string; seat_limit: number; monthly_interview_quota: number }>
   >([]);
@@ -34,10 +35,6 @@ export default function RecruiterPlatformPage() {
     }>
   >([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
 
   useEffect(() => {
     if (!user) return;
@@ -105,21 +102,22 @@ export default function RecruiterPlatformPage() {
     }
   }
 
-  if (loading || !user) return null;
+  if (loading || !authorized || !user) return null;
 
   return (
     <div className="min-h-screen bg-obsidian flex">
       <SidebarNav />
       <main className="flex-1 p-8 overflow-y-auto">
         <div className="max-w-5xl mx-auto space-y-6">
-          <div>
-            <div className="text-xs uppercase tracking-widest text-indigo-400 font-semibold">
-              Phase 7 · Multi-Tenant Organization, RBAC &amp; Independent Review Console
+          <div className="animate-fade-up">
+            <div className="text-[11px] uppercase tracking-[0.2em] text-indigo-300/80 font-medium">
+              Interviewer console
             </div>
-            <h1 className="mt-1 text-2xl font-bold text-white">
-              MAITREYI Recruiter &amp; Reviewer Console
+            <div className="mt-2 h-px w-10 rule-gold" />
+            <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ivory">
+              Recruiter &amp; reviewer workspace
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-2 text-sm text-ivory/50 max-w-2xl">
               Manage isolated hiring organizations, role-calibrated assessment campaigns, candidate invitations, blind reviewer assignments, and audit exports.
             </p>
           </div>

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Rocket } from "lucide-react";
 import { api, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/hooks/use-auth";
+import { roleHome } from "@/lib/roles";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function LoginPage() {
     try {
       const auth = await api.auth.login({ email, password });
       setSession(auth);
-      router.push("/dashboard");
+      router.push(roleHome(auth.user.role));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to sign in. Verify API is running.");
     } finally {
@@ -50,14 +51,16 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-obsidian flex items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-2xl border border-borderSubtle bg-panel p-8 shadow-2xl">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center font-bold text-slate-950">
+      <div className="w-full max-w-md glass rounded-3xl p-8 animate-fade-up">
+        <div className="flex items-center gap-3 mb-7">
+          <div className="h-10 w-10 rounded-xl bg-gold-sheen flex items-center justify-center font-display text-lg font-semibold text-ink shadow-gold-sm">
             M
           </div>
           <div>
-            <div className="font-semibold tracking-wider text-white">MAITREYI</div>
-            <div className="text-xs text-slate-400">Candidate &amp; Founder Access</div>
+            <div className="font-display text-lg font-semibold tracking-tight text-ivory">
+              Maitreyi
+            </div>
+            <div className="text-[11px] text-ivory/45">Candidate &amp; founder access</div>
           </div>
         </div>
 
@@ -65,28 +68,33 @@ export default function LoginPage() {
           type="button"
           onClick={() => void handleInstantFounderDemo()}
           disabled={submitting}
-          className="w-full mb-5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 py-2.5 px-4 text-xs font-semibold text-white transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20"
+          className="w-full mb-5 rounded-xl bg-gold-sheen hover:shadow-gold active:scale-[0.99] py-3 px-4 text-xs font-semibold text-ink transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60"
         >
           <Rocket className="h-4 w-4" />
-          1-Click Instant Founder Demo (Seeded Sessions + Live AI)
+          One-click instant founder demo (seeded + live AI)
         </button>
 
-        <div className="relative my-4 flex items-center justify-center">
-          <span className="border-t border-borderSubtle w-full" />
-          <span className="bg-panel px-3 text-[11px] text-slate-500 uppercase">or sign in</span>
-          <span className="border-t border-borderSubtle w-full" />
+        <div className="my-5 flex items-center gap-3">
+          <span className="h-px flex-1 bg-borderSubtle" />
+          <span className="shrink-0 whitespace-nowrap text-[10px] tracking-[0.18em] text-ivory/35 uppercase">
+            or sign in
+          </span>
+          <span className="h-px flex-1 bg-borderSubtle" />
         </div>
 
         {error && (
-          <div className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300"
+          >
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Email Address
+            <label className="block text-[11px] font-medium tracking-wide text-ivory/60 mb-1.5">
+              Email address
             </label>
             <input
               type="email"
@@ -94,12 +102,12 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="founder.demo@maitreyi.ai"
-              className="w-full rounded-xl border border-borderSubtle bg-surface px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-borderSubtle bg-obsidian/60 px-3.5 py-2.5 text-sm text-ivory placeholder-ivory/25 transition-colors focus:border-indigo-500/60 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+            <label className="block text-[11px] font-medium tracking-wide text-ivory/60 mb-1.5">
               Password
             </label>
             <input
@@ -108,22 +116,22 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl border border-borderSubtle bg-surface px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-borderSubtle bg-obsidian/60 px-3.5 py-2.5 text-sm text-ivory placeholder-ivory/25 transition-colors focus:border-indigo-500/60 focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl border border-borderSubtle bg-surface hover:bg-slate-800 disabled:opacity-60 py-2.5 text-sm font-semibold text-white transition"
+            className="w-full rounded-xl border border-indigo-500/25 bg-indigo-500/10 hover:bg-indigo-500/15 hover:border-indigo-500/40 disabled:opacity-60 py-2.5 text-sm font-semibold text-indigo-100 transition-all duration-300"
           >
-            {submitting ? "Signing in..." : "Sign In with Email"}
+            {submitting ? "Signing in…" : "Sign in with email"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
-          New to MAITREYI?{" "}
-          <Link href="/register" className="text-indigo-400 hover:text-indigo-300 font-medium">
+        <p className="mt-6 text-center text-sm text-ivory/45">
+          New to Maitreyi?{" "}
+          <Link href="/register" className="text-indigo-300 hover:text-indigo-200 font-medium">
             Create an account
           </Link>
         </p>

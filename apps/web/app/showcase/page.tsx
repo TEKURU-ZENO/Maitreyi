@@ -127,10 +127,10 @@ export default function FounderShowcasePage() {
                 <Sparkles className="h-3.5 w-3.5" />
                 Founder Interactive Demonstration Hub
               </div>
-              <h1 className="mt-1 text-2xl font-bold text-white">
-                Proving Engineering Understanding Over Surface Correctness
+              <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ivory max-w-2xl leading-tight">
+                Proving engineering understanding over surface correctness
               </h1>
-              <p className="mt-1 text-sm text-slate-400 max-w-2xl">
+              <p className="mt-2 text-sm text-ivory/50 max-w-2xl">
                 Compare pre-seeded Candidate A, B, and C scorecards side-by-side, jump into a live Causal Self-Attention AI/ML interview, inspect the multi-file Git Repo IDE, or run the 3-rater human agreement study.
               </p>
             </div>

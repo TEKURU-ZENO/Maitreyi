@@ -51,18 +51,51 @@ export default function LandingPage() {
     }
   }
 
+  const features = [
+    {
+      index: "01",
+      icon: Code2,
+      eyebrow: "30 verified problems",
+      title: "Deep AI/ML & systems bank",
+      body: "Causal self-attention, LoRA PEFT, ECE calibration, hybrid RAG RRF, paged KV-cache, watermarks, consistent hashing, and core DSA.",
+    },
+    {
+      index: "02",
+      icon: FolderGit2,
+      eyebrow: "Agentic Git repo IDE",
+      title: "Multi-file repo tasks",
+      body: "Isolated Git repositories, a multi-file explorer, a pytest runner, diff approval and rollback, and line-level AI-vs-human attribution.",
+    },
+    {
+      index: "03",
+      icon: BrainCircuit,
+      eyebrow: "Cloud + local Qwen / Kimi",
+      title: "Multi-tier live AI engine",
+      body: "Runs on OpenAI, Gemini, Groq, and Moonshot Kimi, and falls back to local Qwen or Kimi through Ollama when no cloud key is present.",
+    },
+    {
+      index: "04",
+      icon: ShieldCheck,
+      eyebrow: "6-intelligence model",
+      title: "Human-validated scoring",
+      body: "Separates code-only memorizers from AI-fluent architects and resilient debuggers, validated against a three-rater expert panel.",
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-obsidian text-slate-100 flex flex-col">
-      <header className="border-b border-borderSubtle/80 bg-panel/70 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+    <div className="min-h-screen bg-obsidian text-ivory flex flex-col">
+      <header className="sticky top-0 z-20 glass">
+        <div className="max-w-7xl mx-auto px-6 h-[4.5rem] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center font-bold text-slate-950">
+            <div className="h-10 w-10 rounded-xl bg-gold-sheen flex items-center justify-center font-display text-xl font-semibold text-ink shadow-gold-sm">
               M
             </div>
-            <div>
-              <span className="font-semibold tracking-wider text-white">MAITREYI</span>
-              <span className="ml-2 text-xs uppercase tracking-widest text-indigo-400 border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 rounded-full">
-                AI Interview Intelligence
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-display text-lg font-semibold tracking-tight text-ivory">
+                Maitreyi
+              </span>
+              <span className="hidden sm:inline text-[10px] uppercase tracking-[0.22em] text-indigo-300/80">
+                Interview Intelligence
               </span>
             </div>
           </div>
@@ -70,7 +103,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-3">
             {llmStatus && (
               <span
-                className={`hidden md:inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full border ${
+                className={`hidden md:inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border ${
                   llmStatus.is_live_neural_llm
                     ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                     : "border-amber-500/30 bg-amber-500/10 text-amber-300"
@@ -82,140 +115,108 @@ export default function LandingPage() {
             )}
             <Link
               href="/login"
-              className="px-4 py-2 text-sm text-slate-300 hover:text-white transition"
+              className="px-4 py-2 text-sm text-ivory/70 hover:text-ivory transition-colors"
             >
-              Sign In
+              Sign in
             </Link>
             <button
               type="button"
               onClick={() => void handleOneClickFounderDemo()}
               disabled={launchingDemo}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white transition flex items-center gap-1.5 shadow-lg shadow-indigo-600/20"
+              className="group px-4 py-2 text-sm font-semibold rounded-xl bg-gold-sheen text-ink transition-all duration-300 hover:shadow-gold active:scale-[0.98] flex items-center gap-1.5 disabled:opacity-60"
             >
               {launchingDemo ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Rocket className="h-4 w-4" />
               )}
-              1-Click Founder Demo
+              Founder demo
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col justify-center max-w-6xl mx-auto px-6 py-16">
-        <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-medium mb-6">
-            <Sparkles className="h-3.5 w-3.5" />
-            Distinguishing Working Code from Genuine Engineering Understanding
+      <main className="flex-1 flex flex-col justify-center max-w-6xl w-full mx-auto px-6 py-20 md:py-24">
+        <div className="max-w-3xl animate-fade-up">
+          <div className="inline-flex items-center gap-2.5 text-xs text-indigo-200/80 mb-7">
+            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+            <span className="tracking-wide">
+              Telling working code apart from genuine engineering understanding
+            </span>
           </div>
-          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white leading-tight">
-            Beyond answering.{" "}
-            <span className="bg-gradient-to-r from-indigo-400 via-cyan-300 to-emerald-300 bg-clip-text text-transparent">
+          <h1 className="font-display text-5xl sm:text-7xl font-semibold tracking-tightest leading-[1.02] text-ivory">
+            Beyond answering.
+            <span className="block italic text-gold">
               Demonstrating intelligence.
             </span>
           </h1>
-          <p className="mt-6 text-lg text-slate-400 leading-relaxed max-w-2xl">
-            MAITREYI measures six distinct dimensions of technical intelligence —
-            separating candidates who merely paste working code from engineers who
-            steer AI tools critically, debug failures systematically, and defend
-            architectural trade-offs under live technical probing.
+          <p className="mt-7 text-lg text-ivory/55 leading-relaxed max-w-[60ch]">
+            Maitreyi measures six distinct dimensions of technical intelligence —
+            separating candidates who paste working code from engineers who steer
+            AI tools critically, debug failures methodically, and defend
+            architectural trade-offs under live probing.
           </p>
 
           {demoError && (
-            <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+            <div
+              role="alert"
+              className="mt-5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+            >
               {demoError}
             </div>
           )}
 
-          <div className="mt-8 flex flex-wrap items-center gap-4">
+          <div className="mt-9 flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={() => void handleOneClickFounderDemo()}
               disabled={launchingDemo}
-              className="px-6 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-white transition flex items-center gap-2 shadow-lg shadow-indigo-600/25"
+              className="group px-6 py-3.5 rounded-2xl bg-gold-sheen text-ink font-semibold transition-all duration-300 hover:shadow-gold active:scale-[0.98] flex items-center gap-2 disabled:opacity-60"
             >
               {launchingDemo ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Rocket className="h-4 w-4" />
               )}
-              Launch Instant Founder Demo (Zero Setup)
-              <ArrowRight className="h-4 w-4" />
+              Launch the instant founder demo
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
             </button>
             <Link
               href="/register"
-              className="px-6 py-3.5 rounded-xl border border-borderSubtle bg-panel hover:bg-surface text-slate-200 font-medium transition"
+              className="px-6 py-3.5 rounded-2xl border border-borderSubtle bg-surface/40 hover:border-indigo-500/40 hover:bg-surface text-ivory/90 font-medium transition-all duration-300"
             >
-              Create Candidate Account
+              Create a candidate account
             </Link>
           </div>
         </div>
 
-        <div className="mt-16 grid grid-cols-1 md:grid-cols-4 gap-5">
-          <div className="p-5 rounded-2xl border border-borderSubtle bg-panel/80">
-            <div className="h-10 w-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center mb-4">
-              <Code2 className="h-5 w-5" />
-            </div>
-            <div className="text-xs font-semibold tracking-widest text-indigo-400 uppercase">
-              30 Verified Problems
-            </div>
-            <h3 className="mt-1 text-base font-semibold text-white">
-              Deep AI/ML &amp; Systems Bank
-            </h3>
-            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              Causal Self-Attention, LoRA PEFT, ECE Calibration, Hybrid RAG RRF,
-              Paged KV-Cache, Watermarks, Consistent Hashing, and core DSA.
-            </p>
-          </div>
-
-          <div className="p-5 rounded-2xl border border-borderSubtle bg-panel/80">
-            <div className="h-10 w-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center mb-4">
-              <FolderGit2 className="h-5 w-5" />
-            </div>
-            <div className="text-xs font-semibold tracking-widest text-cyan-400 uppercase">
-              Agentic Git Repo IDE
-            </div>
-            <h3 className="mt-1 text-base font-semibold text-white">
-              Multi-File Repo Tasks
-            </h3>
-            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              Isolated Git repositories, multi-file explorer, pytest runner, diff
-              approval/rollback, and line-level AI-vs-human contribution tracking.
-            </p>
-          </div>
-
-          <div className="p-5 rounded-2xl border border-borderSubtle bg-panel/80">
-            <div className="h-10 w-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center mb-4">
-              <BrainCircuit className="h-5 w-5" />
-            </div>
-            <div className="text-xs font-semibold tracking-widest text-purple-400 uppercase">
-              Cloud + Local Qwen/Kimi
-            </div>
-            <h3 className="mt-1 text-base font-semibold text-white">
-              Multi-Tier Live AI Engine
-            </h3>
-            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              Supports OpenAI, Gemini, Groq, and Moonshot Kimi, automatically
-              falling back to local Qwen/Kimi via Ollama when cloud keys are absent.
-            </p>
-          </div>
-
-          <div className="p-5 rounded-2xl border border-borderSubtle bg-panel/80">
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-4">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div className="text-xs font-semibold tracking-widest text-emerald-400 uppercase">
-              6-Intelligence Model
-            </div>
-            <h3 className="mt-1 text-base font-semibold text-white">
-              Human-Validated Scoring
-            </h3>
-            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              Distinguishes code-only memorizers from AI-fluent architects and
-              resilient debuggers, validated against a 3-rater expert benchmark.
-            </p>
-          </div>
+        <div className="mt-20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px rounded-3xl overflow-hidden border border-borderSubtle bg-borderSubtle/60">
+          {features.map((f, i) => {
+            const Icon = f.icon;
+            return (
+              <article
+                key={f.index}
+                className="group relative bg-panel/90 p-6 transition-colors duration-300 hover:bg-surface/70 animate-fade-up"
+                style={{ animationDelay: `${0.12 + i * 0.08}s` }}
+              >
+                <span className="absolute right-5 top-5 font-mono text-[11px] tabular-nums text-ivory/25">
+                  {f.index}
+                </span>
+                <div className="h-11 w-11 rounded-xl border border-indigo-500/25 bg-indigo-500/10 text-indigo-300 flex items-center justify-center mb-5 transition-all duration-300 group-hover:border-indigo-500/50 group-hover:shadow-gold-sm">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="text-[11px] font-medium tracking-[0.14em] uppercase text-indigo-300/80">
+                  {f.eyebrow}
+                </div>
+                <h3 className="mt-2 font-display text-lg font-medium text-ivory">
+                  {f.title}
+                </h3>
+                <p className="mt-2.5 text-[13px] text-ivory/50 leading-relaxed">
+                  {f.body}
+                </p>
+              </article>
+            );
+          })}
         </div>
       </main>
     </div>

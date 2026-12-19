@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   CheckCircle2,
@@ -14,7 +13,8 @@ import {
 } from "lucide-react";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
 import { InterviewConfigModal } from "@/components/dashboard/interview-config-modal";
-import { useAuth } from "@/hooks/use-auth";
+import { useRoleGuard } from "@/hooks/use-role-guard";
+import { CANDIDATE_ROLES } from "@/lib/roles";
 import { api } from "@/lib/api-client";
 import type {
   CandidateProfileResponse,
@@ -23,19 +23,12 @@ import type {
 } from "@/types/api";
 
 export default function DashboardPage() {
-  const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, authorized } = useRoleGuard(CANDIDATE_ROLES);
   const [profile, setProfile] = useState<CandidateProfileResponse | null>(null);
   const [questions, setQuestions] = useState<QuestionSummary[]>([]);
   const [interviews, setInterviews] = useState<InterviewResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [configOpen, setConfigOpen] = useState(false);
-
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.replace("/login");
-    }
-  }, [authLoading, user, router]);
 
   useEffect(() => {
     if (!user) return;
@@ -63,10 +56,10 @@ export default function DashboardPage() {
     };
   }, [user]);
 
-  if (authLoading || !user) {
+  if (authLoading || !authorized || !user) {
     return (
-      <div className="min-h-screen bg-obsidian flex items-center justify-center text-sm text-slate-400">
-        Loading MAITREYI workspace...
+      <div className="min-h-screen bg-obsidian flex items-center justify-center text-sm text-ivory/40">
+        Loading your workspace…
       </div>
     );
   }
@@ -79,81 +72,75 @@ export default function DashboardPage() {
 
       <main className="flex-1 p-8 overflow-y-auto">
         <div className="max-w-6xl mx-auto space-y-8">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-4 animate-fade-up">
             <div>
-              <div className="text-xs uppercase tracking-widest text-indigo-400 font-semibold">
-                Candidate Command Center
+              <div className="text-[11px] uppercase tracking-[0.2em] text-indigo-300/80 font-medium">
+                Candidate command center
               </div>
-              <h1 className="mt-1 text-2xl font-bold text-white">
-                Welcome, {user.full_name}
+              <div className="mt-2 h-px w-10 rule-gold" />
+              <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ivory">
+                Welcome back, {user.full_name}
               </h1>
-              <p className="mt-1 text-sm text-slate-400">
-                Practice verified DSA challenges or launch a timed technical interview session.
+              <p className="mt-2 text-sm text-ivory/50">
+                Practice verified challenges or launch a timed technical interview session.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setConfigOpen(true)}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition flex items-center gap-2 shadow-lg shadow-indigo-600/20"
+              className="group px-5 py-2.5 rounded-xl bg-gold-sheen text-ink text-sm font-semibold transition-all duration-300 hover:shadow-gold active:scale-[0.98] flex items-center gap-2"
             >
               <Play className="h-4 w-4" />
-              Start New Interview
+              Start new interview
             </button>
           </div>
 
           {/* Metrics Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-2xl border border-borderSubtle bg-panel p-5">
-              <div className="flex items-center justify-between text-slate-400 text-xs">
-                <span>Problems Solved</span>
-                <Trophy className="h-4 w-4 text-emerald-400" />
-              </div>
-              <div className="mt-2 text-2xl font-bold text-white">
-                {loading ? "—" : stats?.solved_questions_count ?? 0}
-              </div>
-              <div className="mt-1 text-xs text-slate-500">
-                Out of {questions.length} verified problems
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-borderSubtle bg-panel p-5">
-              <div className="flex items-center justify-between text-slate-400 text-xs">
-                <span>Total Submissions</span>
-                <Terminal className="h-4 w-4 text-indigo-400" />
-              </div>
-              <div className="mt-2 text-2xl font-bold text-white">
-                {loading ? "—" : stats?.total_submissions ?? 0}
-              </div>
-              <div className="mt-1 text-xs text-slate-500">
-                {stats?.accepted_submissions ?? 0} accepted full runs
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-borderSubtle bg-panel p-5">
-              <div className="flex items-center justify-between text-slate-400 text-xs">
-                <span>Acceptance Rate</span>
-                <CheckCircle2 className="h-4 w-4 text-cyan-400" />
-              </div>
-              <div className="mt-2 text-2xl font-bold text-white">
-                {loading ? "—" : `${stats?.acceptance_rate ?? 0}%`}
-              </div>
-              <div className="mt-1 text-xs text-slate-500">
-                Across public + hidden test suites
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-borderSubtle bg-panel p-5">
-              <div className="flex items-center justify-between text-slate-400 text-xs">
-                <span>Interview Sessions</span>
-                <Clock className="h-4 w-4 text-amber-400" />
-              </div>
-              <div className="mt-2 text-2xl font-bold text-white">
-                {loading ? "—" : stats?.total_interviews ?? 0}
-              </div>
-              <div className="mt-1 text-xs text-slate-500">
-                {stats?.completed_interviews ?? 0} completed sessions
-              </div>
-            </div>
+            {[
+              {
+                label: "Problems solved",
+                icon: Trophy,
+                value: loading ? "—" : stats?.solved_questions_count ?? 0,
+                sub: `Out of ${questions.length} verified problems`,
+              },
+              {
+                label: "Total submissions",
+                icon: Terminal,
+                value: loading ? "—" : stats?.total_submissions ?? 0,
+                sub: `${stats?.accepted_submissions ?? 0} accepted full runs`,
+              },
+              {
+                label: "Acceptance rate",
+                icon: CheckCircle2,
+                value: loading ? "—" : `${stats?.acceptance_rate ?? 0}%`,
+                sub: "Across public + hidden suites",
+              },
+              {
+                label: "Interview sessions",
+                icon: Clock,
+                value: loading ? "—" : stats?.total_interviews ?? 0,
+                sub: `${stats?.completed_interviews ?? 0} completed sessions`,
+              },
+            ].map((m, i) => {
+              const Icon = m.icon;
+              return (
+                <div
+                  key={m.label}
+                  className="group rounded-2xl border border-borderSubtle bg-panel/80 p-5 transition-all duration-300 hover:border-indigo-500/30 hover:shadow-soft animate-fade-up"
+                  style={{ animationDelay: `${0.05 + i * 0.06}s` }}
+                >
+                  <div className="flex items-center justify-between text-ivory/45 text-xs">
+                    <span className="tracking-wide">{m.label}</span>
+                    <Icon className="h-4 w-4 text-indigo-400/80 transition-colors group-hover:text-indigo-300" />
+                  </div>
+                  <div className="mt-3 font-display text-3xl font-semibold tabular-nums text-ivory">
+                    {m.value}
+                  </div>
+                  <div className="mt-1.5 text-xs text-ivory/35">{m.sub}</div>
+                </div>
+              );
+            })}
           </div>
 
           {/* Verified DSA Question Library */}

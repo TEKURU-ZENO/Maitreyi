@@ -2,52 +2,56 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { FileText, History, Play } from "lucide-react";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
-import { useAuth } from "@/hooks/use-auth";
+import { ReviewerReports } from "@/components/reports/reviewer-reports";
+import { useRoleGuard } from "@/hooks/use-role-guard";
+import { ALL_ROLES, isRecruiterSide } from "@/lib/roles";
 import { api } from "@/lib/api-client";
 import type { InterviewResponse } from "@/types/api";
 
 export default function ReportsListPage() {
-  const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, authorized } = useRoleGuard(ALL_ROLES);
   const [interviews, setInterviews] = useState<InterviewResponse[]>([]);
 
-  useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
+  const reviewer = isRecruiterSide(user?.role);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || reviewer) return;
     api.interviews.list().then(setInterviews).catch(() => {});
-  }, [user]);
+  }, [user, reviewer]);
 
-  if (loading || !user) return null;
+  if (loading || !authorized || !user) return null;
 
+  // Interviewers get the cross-candidate scorecard console.
+  if (reviewer) return <ReviewerReports />;
+
+  // Candidates see their own session scorecards & replays.
   return (
     <div className="min-h-screen bg-obsidian flex">
       <SidebarNav />
       <main className="flex-1 p-8 overflow-y-auto">
         <div className="max-w-5xl mx-auto space-y-6">
-          <div>
-            <div className="text-xs uppercase tracking-widest text-indigo-400 font-semibold">
-              Phase 06–08 · Assessment &amp; Replay
+          <div className="animate-fade-up">
+            <div className="text-[11px] uppercase tracking-[0.2em] text-indigo-300/80 font-medium">
+              Your assessments
             </div>
-            <h1 className="mt-1 text-2xl font-bold text-white">
-              Evidence-Backed Scorecards &amp; Session Replays
+            <div className="mt-2 h-px w-10 rule-gold" />
+            <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ivory">
+              Scorecards &amp; session replays
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
-              Inspect three-layer rubric evaluations, export PDF/JSON scorecards, or reconstruct sessions event-by-event.
+            <p className="mt-2 text-sm text-ivory/50 max-w-2xl">
+              Inspect your three-layer rubric evaluations, export PDF or JSON
+              scorecards, or reconstruct a session event by event.
             </p>
           </div>
 
           <div className="rounded-2xl border border-borderSubtle bg-panel divide-y divide-borderSubtle">
             {interviews.length === 0 ? (
-              <div className="p-10 text-center text-sm text-slate-400">
+              <div className="p-10 text-center text-sm text-ivory/50">
                 No interview sessions yet. Launch a technical interview from the{" "}
-                <Link href="/dashboard" className="text-indigo-400 hover:underline">
-                  Dashboard
+                <Link href="/dashboard" className="text-indigo-300 hover:text-indigo-200 font-medium">
+                  dashboard
                 </Link>{" "}
                 to generate your first evidence-backed scorecard.
               </div>
@@ -55,11 +59,11 @@ export default function ReportsListPage() {
               interviews.map((iv) => (
                 <div
                   key={iv.id}
-                  className="p-5 flex flex-wrap items-center justify-between gap-4 hover:bg-surface/50 transition"
+                  className="p-5 flex flex-wrap items-center justify-between gap-4 hover:bg-surface/40 transition-colors"
                 >
                   <div>
                     <div className="flex items-center gap-2.5">
-                      <span className="font-semibold text-white">
+                      <span className="font-medium text-ivory">
                         {iv.config_snapshot.job_role} ·{" "}
                         {iv.config_snapshot.interview_type}
                       </span>
@@ -67,7 +71,7 @@ export default function ReportsListPage() {
                         {iv.status}
                       </span>
                     </div>
-                    <div className="mt-1 text-xs text-slate-400">
+                    <div className="mt-1 text-xs text-ivory/40">
                       {iv.config_snapshot.difficulty} ·{" "}
                       {iv.config_snapshot.programming_language.toUpperCase()} ·{" "}
                       {iv.questions.length} question(s) ·{" "}
@@ -79,25 +83,25 @@ export default function ReportsListPage() {
                     {iv.status !== "COMPLETED" && (
                       <Link
                         href={`/interview/${iv.id}`}
-                        className="px-3.5 py-2 rounded-xl border border-borderSubtle bg-surface hover:border-cyan-500 text-xs font-medium text-slate-200 flex items-center gap-1.5"
+                        className="px-3.5 py-2 rounded-xl border border-borderSubtle bg-surface hover:border-cyan-500/40 text-xs font-medium text-ivory/80 flex items-center gap-1.5 transition-colors"
                       >
                         <Play className="h-3.5 w-3.5 text-cyan-400" />
-                        Resume Room
+                        Resume room
                       </Link>
                     )}
                     <Link
                       href={`/interview/${iv.id}/replay`}
-                      className="px-3.5 py-2 rounded-xl border border-borderSubtle bg-surface hover:border-indigo-500 text-xs font-medium text-slate-200 flex items-center gap-1.5"
+                      className="px-3.5 py-2 rounded-xl border border-borderSubtle bg-surface hover:border-indigo-500/40 text-xs font-medium text-ivory/80 flex items-center gap-1.5 transition-colors"
                     >
                       <History className="h-3.5 w-3.5 text-indigo-400" />
                       Replay
                     </Link>
                     <Link
                       href={`/reports/${iv.id}`}
-                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white flex items-center gap-1.5"
+                      className="px-4 py-2 rounded-xl bg-gold-sheen text-ink text-xs font-semibold flex items-center gap-1.5 transition-all duration-300 hover:shadow-gold-sm active:scale-[0.98]"
                     >
                       <FileText className="h-3.5 w-3.5" />
-                      View Scorecard
+                      View scorecard
                     </Link>
                   </div>
                 </div>

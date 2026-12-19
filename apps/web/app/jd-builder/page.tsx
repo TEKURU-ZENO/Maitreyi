@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileSearch, Loader2, Play, Sparkles } from "lucide-react";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
-import { useAuth } from "@/hooks/use-auth";
+import { useRoleGuard } from "@/hooks/use-role-guard";
+import { RECRUITER_ROLES } from "@/lib/roles";
 import { api, ApiError } from "@/lib/api-client";
 
 const PRESET_JD = `Founding / Senior AI & ML Systems Engineer — LLM Infrastructure & Evaluation
@@ -34,16 +35,12 @@ interface JDPlanItem {
 
 export default function JDBuilderPage() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, authorized } = useRoleGuard(RECRUITER_ROLES);
   const [title, setTitle] = useState("Founding AI/ML Systems Engineer Interview Plan");
   const [jdText, setJdText] = useState(PRESET_JD);
   const [plans, setPlans] = useState<JDPlanItem[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
 
   useEffect(() => {
     if (!user) return;
@@ -77,7 +74,7 @@ export default function JDBuilderPage() {
     }
   }
 
-  if (loading || !user) return null;
+  if (loading || !authorized || !user) return null;
 
   return (
     <div className="min-h-screen bg-obsidian flex">

@@ -542,10 +542,25 @@ export const api = {
         body: JSON.stringify(data),
       });
     },
+    listAssessments(orgId: string) {
+      return apiFetch<Array<{
+        id: string;
+        organization_id: string;
+        title: string;
+        job_role: string;
+        interview_type: string;
+        difficulty: string;
+        duration_minutes: number;
+        question_slugs: string[];
+        created_at: string;
+      }>>(`/recruiters/organizations/${orgId}/assessments`);
+    },
     compareCandidates(assessmentId: string) {
       return apiFetch<{
         assessment_id: string;
+        organization_id: string;
         title: string;
+        candidates_count: number;
         candidates: Array<{
           invitation_id: string;
           candidate_name: string;
@@ -554,6 +569,9 @@ export const api = {
           status: string;
           overall_score: number | null;
           confidence: number | null;
+          candidate_archetype: string | null;
+          dimension_scores: Record<string, number>;
+          intelligence_dimensions: Record<string, number | null>;
         }>;
       }>(`/recruiters/assessments/${assessmentId}/comparison`);
     },
